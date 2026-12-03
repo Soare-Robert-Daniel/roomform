@@ -25,10 +25,23 @@ export class Sweep {
         return ret;
     }
     /**
+     * @returns {number | undefined}
+     */
+    get decay_seconds() {
+        const ret = wasm.__wbg_get_sweep_decay_seconds(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
      * @param {number} arg0
      */
     set correlation(arg0) {
         wasm.__wbg_set_sweep_correlation(this.__wbg_ptr, arg0);
+    }
+    /**
+     * @param {number | null} [arg0]
+     */
+    set decay_seconds(arg0) {
+        wasm.__wbg_set_sweep_decay_seconds(this.__wbg_ptr, isLikeNone(arg0) ? Number.MAX_SAFE_INTEGER : Math.fround(arg0));
     }
     /**
      * @returns {Float32Array}
@@ -121,6 +134,10 @@ function getUint8ArrayMemory0() {
         cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
     }
     return cachedUint8ArrayMemory0;
+}
+
+function isLikeNone(x) {
+    return x === undefined || x === null;
 }
 
 function passArrayF32ToWasm0(arg, malloc) {

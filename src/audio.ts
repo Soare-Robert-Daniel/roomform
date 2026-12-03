@@ -77,7 +77,7 @@ export function capture(
             new Promise<Float32Array>((resolve, reject) => {
               const chunks: Float32Array[] = [];
               let count = 0;
-              const required = Math.ceil(rate * (measure ? 5.4 : 1.2));
+              const required = Math.ceil(rate * (measure ? 6.7 : 1.2));
               const timer = window.setTimeout(
                 () =>
                   reject(
@@ -141,6 +141,7 @@ export function capture(
             );
           return {
             device: stream.getAudioTracks()[0].label,
+            decaySeconds: null,
             correlation: null,
             levels: [],
           };
@@ -158,17 +159,19 @@ export function capture(
         );
         const result = yield* attempt(
           () =>
-            new Promise<{ levels: number[]; correlation: number }>(
-              (resolve, reject) => {
-                worker.onerror = (e) => reject(Error(e.message));
-                worker.onmessage = ({ data }) =>
-                  data.error ? reject(Error(data.error)) : resolve(data);
-                worker.postMessage({ mic, reference, rate }, [
-                  mic.buffer,
-                  reference.buffer,
-                ]);
-              },
-            ),
+            new Promise<{
+              levels: number[];
+              correlation: number;
+              decaySeconds: number | null;
+            }>((resolve, reject) => {
+              worker.onerror = (e) => reject(Error(e.message));
+              worker.onmessage = ({ data }) =>
+                data.error ? reject(Error(data.error)) : resolve(data);
+              worker.postMessage({ mic, reference, rate }, [
+                mic.buffer,
+                reference.buffer,
+              ]);
+            }),
         );
         return { device: stream.getAudioTracks()[0].label, ...result };
       }),

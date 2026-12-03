@@ -74,6 +74,7 @@ const Measurement = Schema.Struct({
   levels: Schema.Array(Schema.Finite).pipe(Schema.itemsCount(81)),
   correlation: Schema.Finite.pipe(Schema.between(0, 1)),
   date: Schema.String,
+  decaySeconds: Schema.optional(Schema.NullOr(Schema.Finite)),
 });
 function lastMeasurement() {
   try {
@@ -129,6 +130,7 @@ function App() {
   const [levels, setLevels] = createSignal<number[]>([]),
     [settings, setSettings] = createSignal({ ...defaults }),
     [correlation, setCorrelation] = createSignal<number | null>(null);
+  const [decay, setDecay] = createSignal<number | null>(null);
   const [saved, setSaved] = createSignal(lastMeasurement());
   const [skippedSetup, setSkippedSetup] = createSignal(false);
   const [reused, setReused] = createSignal(false);
@@ -142,10 +144,12 @@ function App() {
     if (previous && !isDemo()) {
       setLevels([...previous.levels]);
       setCorrelation(previous.correlation);
+      setDecay(previous.decaySeconds ?? null);
       setReused(true);
     } else {
       setLevels([...demo]);
       setCorrelation(null);
+      setDecay(null);
       setDemo(true);
       setReused(false);
     }
@@ -215,6 +219,7 @@ function App() {
     setName("");
     setLevels([]);
     setCorrelation(null);
+    setDecay(null);
     setSettings({ ...defaults });
     setReused(false);
     setSkippedSetup(false);
@@ -248,11 +253,13 @@ function App() {
         } else {
           setLevels(result.levels);
           setCorrelation(result.correlation);
+          setDecay(result.decaySeconds);
           setReused(false);
           if (result.correlation !== null) {
             const entry = {
               levels: result.levels,
               correlation: result.correlation,
+              decaySeconds: result.decaySeconds,
               date: new Date().toLocaleString(),
             };
             setSaved(entry);
@@ -310,6 +317,7 @@ function App() {
       settings: settings(),
       targetLevels: target(),
       peakSweepCorrelation: correlation(),
+      decaySeconds: decay(),
       source: isDemo() ? "demo" : "measurement",
       frequenciesHz: levels().map((_, i) => freq(i)),
       levels: levels(),
@@ -552,7 +560,7 @@ function App() {
                 <small>
                   {isDemo()
                     ? "Load an illustrative room response. No sound will play."
-                    : "30 Hz – 12 kHz · 4 seconds · default speaker output"}
+                    : "4-second sweep, followed by a quiet pause to measure how sound fades."}
                 </small>
               </div>
             </div>
@@ -661,6 +669,29 @@ function App() {
                 stays fixed when you adjust EQ.
               </p>
             </Show>
+            <section class="rangeNote">
+              <h3>How long sound lingers</h3>
+              <Show
+                when={decay() !== null && !isDemo()}
+                fallback={
+                  <p>
+                    {isDemo()
+                      ? "Run a room sweep to estimate reverberation at your seat."
+                      : "No reliable decay estimate is available. If you repeat the sweep, keep the room quiet until it finishes."}
+                  </p>
+                }
+              >
+                <strong>
+                  {decay()?.toFixed(2)} seconds · estimated midrange decay
+                </strong>
+                <p>
+                  This estimates how long reflected sound takes to fade by 60 dB
+                  at your seat. Longer tails can let one syllable or drum hit
+                  overlap the next. A distinct repeated sound is a separate
+                  echo.
+                </p>
+              </Show>
+            </section>
             <h2 class="filterTitle">EQ filters</h2>
             <For
               each={bands()}

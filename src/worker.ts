@@ -13,6 +13,7 @@ self.onmessage = async ({
       self.postMessage({
         levels: Array.from(sweep.levels()),
         correlation: sweep.correlation,
+        decaySeconds: sweep.decay_seconds ?? null,
       });
     } finally {
       sweep.free();

@@ -12,12 +12,54 @@ fn power(samples: &[f32]) -> f32 {
 pub struct Sweep {
     levels: Vec<f32>,
     pub correlation: f32,
+    pub decay_seconds: Option<f32>,
 }
 #[wasm_bindgen]
 impl Sweep {
     pub fn levels(&self) -> Vec<f32> {
         self.levels.clone()
     }
+}
+
+// Fit the -5 to -25 dB portion of a backward-integrated impulse response.
+fn decay_time(impulse: &[Complex32], rate: usize) -> Option<f32> {
+    let block = rate / 200;
+    let mut energy: Vec<f64> = impulse
+        .chunks_exact(block)
+        .map(|part| part.iter().map(|x| (x.re as f64).powi(2)).sum())
+        .collect();
+    if energy.len() < 60 {
+        return None;
+    }
+    let noise = energy[energy.len() - 20..].iter().sum::<f64>() / 20.;
+    let total = energy.iter().sum::<f64>();
+    if total <= 0. || noise * energy.len() as f64 > total * 0.0003 {
+        return None;
+    }
+    let mut sum = 0.;
+    for e in energy.iter_mut().rev() {
+        sum += *e;
+        *e = 10. * (sum / total).log10();
+    }
+    let start = energy.iter().position(|v| *v <= -5.)?;
+    let end = energy.iter().position(|v| *v <= -25.)?;
+    if end < start + 6 || end + 20 >= energy.len() {
+        return None;
+    }
+    let points = &energy[start..=end];
+    let center = (points.len() - 1) as f64 / 2.;
+    let mean = points.iter().sum::<f64>() / points.len() as f64;
+    let (mut xx, mut xy, mut yy) = (0., 0., 0.);
+    for (i, v) in points.iter().enumerate() {
+        let x = i as f64 - center;
+        xx += x * x;
+        xy += x * (v - mean);
+        yy += (v - mean).powi(2);
+    }
+    if !xy.is_finite() || !yy.is_finite() || xy >= 0. || xy * xy < 0.98 * xx * yy {
+        return None;
+    }
+    Some((-60. * xx / xy * block as f64 / rate as f64) as f32)
 }
 
 fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Sweep, &'static str> {
@@ -81,9 +123,26 @@ fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Sweep, &'stat
     mid.sort_by(f32::total_cmp);
     let baseline = mid[mid.len() / 2];
     levels.iter_mut().for_each(|v| *v -= baseline);
+    let available = mic.len() - reference.len();
+    let direct = cross[..=available]
+        .iter()
+        .enumerate()
+        .max_by(|(_, a), (_, b)| a.re.abs().total_cmp(&b.re.abs()))
+        .unwrap()
+        .0;
+    let floor = source.iter().map(|v| v.norm_sqr()).fold(0., f32::max) * 1e-6;
+    for (i, bin) in cross.iter_mut().enumerate() {
+        let hz = i.min(size - i) as f32 * rate as f32 / size as f32;
+        // Taper the band edges to limit ringing from the analysis filter.
+        let taper = ((hz - 200.) / 100.).clamp(0., 1.) * ((4500. - hz) / 500.).clamp(0., 1.);
+        *bin = input[i] * source[i].conj() * (taper / (source[i].norm_sqr() + floor));
+    }
+    planner.plan_fft_inverse(size).process(&mut cross);
+    let decay_seconds = decay_time(&cross[direct..available], rate);
     Ok(Sweep {
         levels,
         correlation,
+        decay_seconds,
     })
 }
 
@@ -110,6 +169,39 @@ mod tests {
         let result = response(&m, &s, r).unwrap();
         assert!(result.correlation > 0.99);
         assert!(result.levels.iter().all(|v| v.abs() < 0.01));
+    }
+    #[test]
+    fn recovers_decay_from_reverberant_sweep() {
+        let (rate, reference, _) = fixture();
+        let mut mic = vec![0.; rate * 3];
+        let offset = rate / 2;
+        for tap in 0..180 {
+            let delay = tap * 97;
+            let seconds = delay as f32 / rate as f32;
+            let gain =
+                0.07 * 10f32.powf(-3. * seconds / 0.55) * if tap % 3 == 0 { 1. } else { -1. };
+            for (dst, s) in mic[offset + delay..].iter_mut().zip(&reference) {
+                *dst += s * gain;
+            }
+        }
+        let estimate = response(&mic, &reference, rate)
+            .unwrap()
+            .decay_seconds
+            .unwrap();
+        assert!((estimate - 0.55).abs() < 0.06, "estimated {estimate}");
+    }
+    #[test]
+    fn withholds_decay_for_silence_noise_and_single_reflections() {
+        let rate = 24000;
+        let mut ir = vec![Complex32::default(); rate];
+        assert!(decay_time(&ir, rate).is_none());
+        ir[0].re = 1.;
+        ir[rate / 10].re = 0.4;
+        assert!(decay_time(&ir, rate).is_none());
+        for v in &mut ir {
+            v.re += 0.01
+        }
+        assert!(decay_time(&ir, rate).is_none());
     }
     #[test]
     fn rejects_bad_captures() {

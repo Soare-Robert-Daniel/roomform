@@ -62,6 +62,7 @@ export const Profile = Schema.Struct({
     maxHz: Schema.Finite,
   }),
   targetLevels: Schema.Array(Schema.Finite).pipe(Schema.itemsCount(81)),
+  decaySeconds: Schema.optional(Schema.NullOr(Schema.Finite)),
   peakSweepCorrelation: Schema.NullOr(Schema.Finite),
   source: Schema.Literal("demo", "measurement"),
   frequenciesHz: Schema.Array(Schema.Finite).pipe(Schema.itemsCount(81)),

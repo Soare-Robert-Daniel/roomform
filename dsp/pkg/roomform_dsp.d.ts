@@ -7,6 +7,8 @@ export class Sweep {
     [Symbol.dispose](): void;
     levels(): Float32Array;
     correlation: number;
+    get decay_seconds(): number | undefined;
+    set decay_seconds(value: number | null | undefined);
 }
 
 export function analyze(mic: Float32Array | number[], reference: Float32Array | number[], rate: number): Sweep;
@@ -16,7 +18,9 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_get_sweep_correlation: (a: number) => number;
+    readonly __wbg_get_sweep_decay_seconds: (a: number) => number;
     readonly __wbg_set_sweep_correlation: (a: number, b: number) => void;
+    readonly __wbg_set_sweep_decay_seconds: (a: number, b: number) => void;
     readonly __wbg_sweep_free: (a: number, b: number) => void;
     readonly analyze: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly sweep_levels: (a: number) => [number, number];
