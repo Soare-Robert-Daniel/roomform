@@ -660,3 +660,36 @@ dialog::backdrop {
     margin-top: 17px;
   }
 }
+
+.setupProgress {
+  margin: -14px 0 16px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--accent);
+}
+.checkNumber {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.checkNumber.complete {
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.toneActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .toneActions {
+    display: grid;
+  }
+}

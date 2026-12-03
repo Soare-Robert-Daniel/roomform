@@ -14,7 +14,6 @@ import {
   Play,
   Radio,
   Square,
-  Volume2,
   Download,
   FileAudio,
   Activity,
@@ -33,7 +32,7 @@ const titles = [
   "Export your profile",
 ];
 const descriptions = [
-  "Place your microphone where you listen, at ear height.",
+  "Complete both checks before measuring: check your microphone input and confirm you can hear your speakers.",
   "Place the microphone at ear height. Keep the room quiet while the sweep plays.",
   "Review gentle cuts for the strongest bass peaks at your listening position.",
   "Play a familiar track and switch the correction on and off as it plays.",
@@ -77,6 +76,7 @@ function App() {
     [device, setDevice] = createSignal(""),
     [name, setName] = createSignal("");
   const [tone, setTone] = createSignal(false),
+    [heard, setHeard] = createSignal(false),
     [busy, setBusy] = createSignal(""),
     [error, setError] = createSignal(""),
     [level, setLevel] = createSignal(-100);
@@ -137,6 +137,7 @@ function App() {
     setDemo(!isDemo());
     unlock(0);
     setTone(false);
+    setHeard(false);
     setName("");
     setLevels([]);
     setBands([]);
@@ -223,7 +224,8 @@ function App() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
-  const ready = () => step() !== 0 || isDemo() || Boolean(name() && tone());
+  const completedChecks = () => Number(Boolean(name())) + Number(heard());
+  const ready = () => step() !== 0 || isDemo() || completedChecks() === 2;
   return (
     <>
       <header>
@@ -293,9 +295,16 @@ function App() {
               : descriptions[step()]}
           </p>
           <Show when={step() === 0}>
+            <Show when={!isDemo()}>
+              <p class="setupProgress" role="status">
+                {completedChecks()} of 2 checks complete
+              </p>
+            </Show>
             <div class="sectionTitle">
-              <Mic />
-              <label for="mic">Microphone</label>
+              <span class="checkNumber" classList={{ complete: !!name() }}>
+                1
+              </span>
+              <label for="mic">Check microphone input</label>
             </div>
             <div class="inputRow">
               <select
@@ -334,7 +343,10 @@ function App() {
                 {name() ? "Input checked" : "Check microphone"}
               </button>
             </div>
-            <p class="hint">Speak briefly while the microphone check runs.</p>
+            <p class="hint">
+              Place the microphone at ear height where you listen. Speak briefly
+              during the check.
+            </p>
           </Show>
           <Show when={step() === 0 || step() === 1}>
             <section class="instrument" aria-label="Input level meter">
@@ -371,21 +383,36 @@ function App() {
             <div class="speakerRow">
               <div>
                 <div class="sectionTitle">
-                  <Volume2 />
-                  <h2>Speakers</h2>
+                  <span class="checkNumber" classList={{ complete: heard() }}>
+                    2
+                  </span>
+                  <h2>Check speaker output</h2>
                 </div>
                 <p class="hint">
-                  Turn down the volume first. Use your system output.
+                  {heard()
+                    ? "You confirmed you heard the tone."
+                    : "Start at low volume. Play the tone, then confirm you heard it."}
                 </p>
               </div>
-              <button
-                class={name() && !tone() ? "primary" : "secondary"}
-                disabled={isDemo() || !!busy()}
-                onClick={() => void run("tone")}
-              >
-                {tone() ? <Check /> : <Play />}
-                {tone() ? "Replay test tone" : "Play test tone"}
-              </button>
+              <div class="toneActions">
+                <button
+                  class={name() && !tone() ? "primary" : "secondary"}
+                  disabled={isDemo() || !!busy()}
+                  onClick={() => void run("tone")}
+                >
+                  <Play />
+                  {tone() ? "Replay test tone" : "Play test tone"}
+                </button>
+                <Show when={tone() && !heard()}>
+                  <button
+                    class="primary"
+                    disabled={!!busy()}
+                    onClick={() => setHeard(true)}
+                  >
+                    <Check />I heard the tone
+                  </button>
+                </Show>
+              </div>
             </div>
           </Show>
           <Show when={step() === 1}>
@@ -477,40 +504,38 @@ function App() {
               {error()}
             </div>
           </Show>
-          <Show when={busy() || ready()}>
-            <div class="actions">
-              <Show
-                when={busy()}
-                fallback={
-                  <button
-                    class="primary"
-                    disabled={!ready()}
-                    onClick={() => (step() === 4 ? exportFile() : advance())}
-                  >
-                    {
-                      [
-                        "Continue to measure",
-                        isDemo() ? "Load example response" : "Start sweep",
-                        "Listen to correction",
-                        "View results",
-                        "Export room profile",
-                      ][step()]
-                    }
-                    {step() === 4 ? (
-                      <Download size={16} />
-                    ) : (
-                      <ArrowRight size={16} />
-                    )}
-                  </button>
-                }
-              >
-                <button class="primary" onClick={stop}>
-                  <Square size={14} /> Stop
+          <div class="actions">
+            <Show
+              when={busy()}
+              fallback={
+                <button
+                  class="primary"
+                  disabled={!ready()}
+                  onClick={() => (step() === 4 ? exportFile() : advance())}
+                >
+                  {
+                    [
+                      "Continue to measure",
+                      isDemo() ? "Load example response" : "Start sweep",
+                      "Listen to correction",
+                      "View results",
+                      "Export room profile",
+                    ][step()]
+                  }
+                  {step() === 4 ? (
+                    <Download size={16} />
+                  ) : (
+                    <ArrowRight size={16} />
+                  )}
                 </button>
-                <small role="status">{busy()}</small>
-              </Show>
-            </div>
-          </Show>
+              }
+            >
+              <button class="primary" onClick={stop}>
+                <Square size={14} /> Stop
+              </button>
+              <small role="status">{busy()}</small>
+            </Show>
+          </div>
           <footer>
             <LockKeyhole size={14} /> Audio stays on this device.
           </footer>
