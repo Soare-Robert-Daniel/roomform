@@ -5,6 +5,7 @@ export class Sweep {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    detail(): Float32Array;
     levels(): Float32Array;
     correlation: number;
     get decay_seconds(): number | undefined;
@@ -23,6 +24,7 @@ export interface InitOutput {
     readonly __wbg_set_sweep_decay_seconds: (a: number, b: number) => void;
     readonly __wbg_sweep_free: (a: number, b: number) => void;
     readonly analyze: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly sweep_detail: (a: number) => [number, number];
     readonly sweep_levels: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

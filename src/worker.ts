@@ -12,6 +12,7 @@ self.onmessage = async ({
     try {
       self.postMessage({
         levels: Array.from(sweep.levels()),
+        detail: Array.from(sweep.detail()),
         correlation: sweep.correlation,
         decaySeconds: sweep.decay_seconds ?? null,
       });

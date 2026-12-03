@@ -46,6 +46,15 @@ export class Sweep {
     /**
      * @returns {Float32Array}
      */
+    detail() {
+        const ret = wasm.sweep_detail(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @returns {Float32Array}
+     */
     levels() {
         const ret = wasm.sweep_levels(this.__wbg_ptr);
         var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();

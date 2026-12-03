@@ -2,6 +2,21 @@ use rustfft::{num_complex::Complex32, FftPlanner};
 use wasm_bindgen::prelude::*;
 
 pub const BANDS: usize = 81;
+/// Detail grid: 1/48 octave from 40 Hz to 10.24 kHz.
+pub const DETAIL: usize = 385;
+
+/// REW-style variable smoothing width in octaves: 1/48 below 100 Hz, 1/6 at 1 kHz, 1/3 at 10 kHz.
+/// Fine in the bass where room modes are narrow, broad in the treble where the ear averages.
+fn smoothing_octaves(f: f32) -> f32 {
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t.clamp(0., 1.);
+    if f <= 100. {
+        1. / 48.
+    } else if f <= 1000. {
+        lerp(1. / 48., 1. / 6., (f / 100.).log10())
+    } else {
+        lerp(1. / 6., 1. / 3., (f / 1000.).log10())
+    }
+}
 fn power(samples: &[f32]) -> f32 {
     samples.iter().map(|s| s * s).sum::<f32>() / samples.len().max(1) as f32
 }
@@ -11,6 +26,7 @@ fn power(samples: &[f32]) -> f32 {
 #[wasm_bindgen]
 pub struct Sweep {
     levels: Vec<f32>,
+    detail: Vec<f32>,
     pub correlation: f32,
     pub decay_seconds: Option<f32>,
 }
@@ -18,6 +34,9 @@ pub struct Sweep {
 impl Sweep {
     pub fn levels(&self) -> Vec<f32> {
         self.levels.clone()
+    }
+    pub fn detail(&self) -> Vec<f32> {
+        self.detail.clone()
     }
 }
 
@@ -110,19 +129,29 @@ fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Sweep, &'stat
             "The microphone did not clearly pick up the test sweep. Check the selected input.",
         );
     }
-    let mut levels = Vec::with_capacity(BANDS);
-    for i in 0..BANDS {
-        let f = 40. * 2f32.powf(i as f32 / 10.);
+    let mut detail = Vec::with_capacity(DETAIL);
+    for i in 0..DETAIL {
+        let f = 40. * 2f32.powf(i as f32 / 48.);
+        let half = smoothing_octaves(f) / 2.;
         let bin = f * size as f32 / rate as f32;
-        let lo = (bin / 2f32.powf(1. / 6.)).round() as usize;
-        let hi = ((bin * 2f32.powf(1. / 6.)).round() as usize).min(size / 2);
+        let lo = (bin / 2f32.powf(half)).floor() as usize;
+        let hi = ((bin * 2f32.powf(half)).ceil() as usize).clamp(lo, size / 2);
         let sum = |bins: &[Complex32]| bins[lo..=hi].iter().map(|c| c.norm_sqr()).sum::<f32>();
-        levels.push(10. * (sum(&input).max(1e-12) / sum(&source).max(1e-12)).log10());
+        detail.push(10. * (sum(&input).max(1e-12) / sum(&source).max(1e-12)).log10());
     }
-    let mut mid = levels[36..=56].to_vec();
+    // Reference level: median of 500 Hz to 2 kHz.
+    let mut mid = detail[173..=269].to_vec();
     mid.sort_by(f32::total_cmp);
     let baseline = mid[mid.len() / 2];
-    levels.iter_mut().for_each(|v| *v -= baseline);
+    detail.iter_mut().for_each(|v| *v -= baseline);
+    // The 81-point display grid (1/10 octave) samples the detail curve.
+    let levels: Vec<f32> = (0..BANDS)
+        .map(|i| {
+            let x = i as f32 * 4.8;
+            let j = (x.floor() as usize).min(DETAIL - 2);
+            detail[j] + (detail[j + 1] - detail[j]) * (x - j as f32)
+        })
+        .collect();
     let available = mic.len() - reference.len();
     let direct = cross[..=available]
         .iter()
@@ -141,6 +170,7 @@ fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Sweep, &'stat
     let decay_seconds = decay_time(&cross[direct..available], rate);
     Ok(Sweep {
         levels,
+        detail,
         correlation,
         decay_seconds,
     })
@@ -169,6 +199,33 @@ mod tests {
         let result = response(&m, &s, r).unwrap();
         assert!(result.correlation > 0.99);
         assert!(result.levels.iter().all(|v| v.abs() < 0.01));
+        assert_eq!(result.detail.len(), DETAIL);
+        assert!(result.detail.iter().all(|v| v.abs() < 0.01));
+    }
+    // A narrow +10 dB room mode (Q 8 at 100 Hz) must show close to its true height.
+    // 1/3-octave averaging would report about +6.5 dB.
+    #[test]
+    fn resolves_narrow_bass_mode() {
+        let (rate, reference, _) = fixture();
+        let (f0, q, gain) = (100f32, 8f32, 10f32);
+        let a = 10f32.powf(gain / 40.);
+        let w = 2. * std::f32::consts::PI * f0 / rate as f32;
+        let alpha = w.sin() / (2. * q);
+        let (b0, b1, b2) = (1. + alpha * a, -2. * w.cos(), 1. - alpha * a);
+        let (a0, a1, a2) = (1. + alpha / a, -2. * w.cos(), 1. - alpha / a);
+        let mut mic = vec![0f32; rate / 2];
+        let mut padded = reference.clone();
+        padded.extend(vec![0f32; rate]);
+        let (mut x1, mut x2, mut y1, mut y2) = (0f32, 0f32, 0f32, 0f32);
+        for x in padded {
+            let y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+            (x2, x1, y2, y1) = (x1, x, y1, y);
+            mic.push(y * 0.5);
+        }
+        let result = response(&mic, &reference, rate).unwrap();
+        let near = (0..DETAIL).filter(|&i| (40. * 2f32.powf(i as f32 / 48.) / f0).log2().abs() < 0.05);
+        let peak = near.map(|i| result.detail[i]).fold(f32::MIN, f32::max);
+        assert!(peak > 9., "detail peak {peak}");
     }
     #[test]
     fn recovers_decay_from_reverberant_sweep() {
