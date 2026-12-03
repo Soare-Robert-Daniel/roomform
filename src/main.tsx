@@ -1,16 +1,18 @@
 import { render } from "solid-js/web";
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
+  Index,
   Show,
   onMount,
   onCleanup,
+  type JSX,
 } from "solid-js";
 import { Schema } from "effect";
 import {
   AudioLines,
-  ArrowRight,
   Check,
   Sun,
   Moon,
@@ -18,15 +20,23 @@ import {
   FlaskConical,
   LockKeyhole,
   Mic,
+  Pause,
   Play,
   Radio,
   Square,
   Download,
+  Copy,
+  History,
+  SkipForward,
   FileAudio,
 } from "lucide-solid";
 import { canChooseOutput, capture, testTone, player } from "./audio";
 import {
   demo,
+  demoDetail,
+  fineFs,
+  fitGraphic,
+  toDisplay,
   freq,
   optimize,
   Profile,
@@ -35,8 +45,11 @@ import {
   algorithms,
   targetLevels,
   predicted,
+  bandResponse,
+  type Band,
+  type TargetId,
 } from "./profile";
-import { Curve } from "./Visual";
+import { Curve, CutCurve } from "./Visual";
 import "./style.css";
 
 import { probes, type Probe } from "./probe";
@@ -44,24 +57,22 @@ import { tracks, listeningPicks } from "./tracks";
 import { registerStudioTools } from "./webmcp";
 const genres = [...new Set(tracks.map((track) => track.genre))];
 const trackUrl = (file: string) => import.meta.env.BASE_URL + "music/" + file;
-const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
-const titles = [
-  "Check your setup",
-  "Measure your room",
-  "Adjust your sound",
-  "Compare playback",
-  "Export your profile",
-];
+const steps = ["Setup", "Measure", "Tune & listen"];
+const titles = ["Check your setup", "Measure your room", "Tune and listen"];
 const descriptions = [
-  "Check your microphone and speakers, or skip if you already checked this setup.",
-  "Place the microphone at ear height. Keep the room quiet while the test sound plays.",
-  "Compare the original sound with the changes suggested for your listening position.",
-  "Play a track and switch between original and corrected sound during the same passage.",
-  "Take your response curve and filter settings with you.",
+  "Confirm that Roomform hears your microphone and plays through your speakers.",
+  "Place the microphone at ear height and keep the room quiet while the test sound plays.",
 ];
+// One line each; the long explanations stay in probe.ts for the guide and tools.
+const probeLines: Record<Probe, string> = {
+  sweep: "A tone slides from low to high. Best first choice.",
+  pink: "A steady rush with plenty of bass.",
+  white: "A bright hiss. Needs a quiet room.",
+};
 const savedKey = "roomform-last-measurement-v1";
 const Measurement = Schema.Struct({
   levels: Schema.Array(Schema.Finite).pipe(Schema.itemsCount(81)),
+  detail: Schema.optional(Schema.NullOr(Schema.Array(Schema.Finite).pipe(Schema.itemsCount(385)))),
   correlation: Schema.Finite.pipe(Schema.between(0, 1)),
   date: Schema.String,
   method: Schema.optional(Schema.Literal("sweep", "pink", "white")),
@@ -76,6 +87,238 @@ function lastMeasurement() {
     return null;
   }
 }
+const clock = (s: number) =>
+  Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const sparkCache = new Map<TargetId, string>();
+function targetSparkPath(id: TargetId) {
+  let d = sparkCache.get(id);
+  if (d) return d;
+  const vals = targetLevels(id);
+  d = vals
+    .filter((_, i) => i % 4 === 0)
+    .map((v, idx, arr) => {
+      const px = (idx / (arr.length - 1)) * 32 + 1;
+      const py = 7.5 - Math.max(-6, Math.min(6, v)) * 0.85;
+      return (idx ? "L" : "M") + px.toFixed(1) + " " + py.toFixed(1);
+    })
+    .join(" ");
+  sparkCache.set(id, d);
+  return d;
+}
+const demoSilhouette = (() => {
+  const pts = demo.map((v, i) => {
+    const px = 14 + (i / 80) * 652;
+    const py = 36 - Math.max(-8, Math.min(8, v)) * 3.2;
+    return (i ? "L" : "M") + px.toFixed(1) + " " + py.toFixed(1);
+  });
+  return pts.join(" ");
+})();
+const eqBands = [
+  { hz: 63, label: "63" },
+  { hz: 125, label: "125" },
+  { hz: 250, label: "250" },
+  { hz: 500, label: "500" },
+  { hz: 1000, label: "1k" },
+  { hz: 2000, label: "2k" },
+  { hz: 4000, label: "4k" },
+] as const;
+// Graphic EQ: the room cuts translated to the fixed sliders of a stereo, car or phone EQ.
+// Each slider starts on its recommended mark; moving it adds a one-octave trim on top of the cuts.
+// Sliders stop at +3 dB: a boost cannot fill a dip the room cancels, it only costs headroom.
+const trimQ = 1.41;
+const trimRange = { max: 3 };
+const signedDb = (db: number) => (Math.abs(db) < 0.05 ? "0.0" : (db > 0 ? "+" : "−") + Math.abs(db).toFixed(1));
+const GraphicEq = (props: {
+  trims: readonly number[];
+  rec: readonly number[];
+  applied: boolean;
+  onTrim: (index: number, db: number) => void;
+  onReset: () => void;
+}) => {
+  const values = createMemo(() =>
+    eqBands.map((b, i) => {
+      const db = props.rec[i] + props.trims[i];
+      return { ...b, db, rec: props.rec[i], trim: props.trims[i], clamped: Math.max(-6, Math.min(6, db)) };
+    }),
+  );
+  const trimmed = () => props.trims.some((t) => t !== 0);
+  const live = () => props.applied && (trimmed() || props.rec.some((r) => r !== 0));
+  return (
+    <div class="geqBay" classList={{ engaged: live() }}>
+      <div class="geqHead">
+        <span class="engraved" id="geq-title">Graphic EQ · slider positions</span>
+        <span class="geqStatus">
+          <Show when={trimmed()}>
+            <button class="geqReset" onClick={props.onReset}>Back to marks</button>
+          </Show>
+          <i class="geqLed" aria-hidden="true" />
+          <span class="engraved">{live() ? "In circuit" : "Bypass"}</span>
+        </span>
+      </div>
+      <div class="geqBody">
+        <div class="geqScale num" aria-hidden="true">
+          <span>+6</span>
+          <span class="zero">0</span>
+          <span>−6</span>
+        </div>
+        <div class="geqBank" role="group" aria-labelledby="geq-title">
+          <div class="geqDetent" aria-hidden="true" />
+          <Index each={values()}>
+            {(item, i) => {
+              const v = item;
+              const pct = () => ((6 - v().clamped) / 12) * 100;
+              const fillTop = () => (v().clamped >= 0 ? pct() : 50);
+              const fillHeight = () => Math.abs(pct() - 50);
+              return (
+                <div class="fader" classList={{ active: Math.abs(v().db) >= 0.15, trimmed: v().trim !== 0 }}>
+                  <span class="faderVal num" aria-hidden="true">{signedDb(v().db)}</span>
+                  <div class="faderTrack">
+                    <div class="faderSlot" aria-hidden="true">
+                      <div class="faderFill" style={{ top: fillTop().toFixed(1) + "%", height: fillHeight().toFixed(1) + "%" }} />
+                    </div>
+                    <i class="faderRec" aria-hidden="true" style={{ top: (((6 - v().rec) / 12) * 100).toFixed(1) + "%" }} />
+                    <div class="faderCap" aria-hidden="true" style={{ top: pct().toFixed(1) + "%" }}>
+                      <i />
+                    </div>
+                    <input
+                      type="range"
+                      min="-6"
+                      max="6"
+                      step="0.5"
+                      value={v().db.toFixed(1)}
+                      aria-label={v().label + " Hz"}
+                      aria-valuetext={
+                        signedDb(v().db) + " dB" + (v().trim ? ", mark " + signedDb(v().rec) + " dB" : "")
+                      }
+                      onInput={(e) => {
+                        const total = Number(e.currentTarget.value);
+                        const next = Math.round(Math.max(-6, Math.min(trimRange.max, total)) * 10) / 10;
+                        const trim = Math.round((next - v().rec) * 10) / 10;
+                        props.onTrim(i, Math.abs(trim) < 0.05 ? 0 : trim);
+                        // Keep the native thumb on the clamped value so the cap never lies.
+                        e.currentTarget.value = String(next);
+                      }}
+                      onDblClick={() => props.onTrim(i, 0)}
+                    />
+                  </div>
+                  <span class="faderHz engraved num" aria-hidden="true">{v().label}</span>
+                </div>
+              );
+            }}
+          </Index>
+        </div>
+      </div>
+      <p class="geqNote">Other bands on your EQ? Use the nearest slider. Move a slider to taste and Corrected plays it; double-click returns it to its mark.</p>
+    </div>
+  );
+};
+// Analog VU dial for the input level, -60..0 dBFS across a 104° arc.
+// Zones are a measuring guide: below -45 the mic barely hears the test, above -6 it may clip.
+const vuGeom = (() => {
+  const cx = 160,
+    cy = 168,
+    r = 128,
+    minDeg = -52,
+    maxDeg = 52;
+  // Like a real VU, the scale opens up near 0 so the loud end is easy to read.
+  const dbToDeg = (db: number) => minDeg + Math.max(0, (db + 60) / 60) ** 1.35 * (maxDeg - minDeg);
+  const pt = (db: number, radius: number) => {
+    const rad = ((dbToDeg(db) - 90) * Math.PI) / 180;
+    return [cx + Math.cos(rad) * radius, cy + Math.sin(rad) * radius];
+  };
+  const f = (n: number) => n.toFixed(2);
+  const arc = (db0: number, db1: number, radius: number) => {
+    const [x0, y0] = pt(db0, radius);
+    const [x1, y1] = pt(db1, radius);
+    return `M${f(x0)} ${f(y0)} A ${radius} ${radius} 0 0 1 ${f(x1)} ${f(y1)}`;
+  };
+  const ticks = [] as { x1: string; y1: string; x2: string; y2: string; kind: string; hot: boolean }[];
+  for (let db = -60; db <= 0; db += 1.5) {
+    const kind = db % 6 === 0 ? "major" : db % 3 === 0 ? "mid" : "minor";
+    // The low end is compressed; skip its finest ticks so it doesn't turn into a comb.
+    if (kind === "minor" && db < -42) continue;
+    const len = kind === "major" ? 12 : kind === "mid" ? 8 : 5;
+    const [x1, y1] = pt(db, r - len);
+    const [x2, y2] = pt(db, r);
+    ticks.push({ x1: f(x1), y1: f(y1), x2: f(x2), y2: f(y2), kind, hot: db > -6 });
+  }
+  const label = (db: number, radius: number, text: string) => {
+    const [x, y] = pt(db, radius);
+    return { x: f(x), y: f(y + 3), text, db };
+  };
+  return {
+    cx,
+    cy,
+    r,
+    dbToDeg,
+    scale: arc(-60, 0, r),
+    zones: [
+      { cls: "low", d: arc(-60, -45, r + 5) },
+      { cls: "good", d: arc(-36, -12, r + 5) },
+      { cls: "hot", d: arc(-6, 0, r + 5) },
+    ],
+    ticks,
+    labels: [-60, -48, -36, -24, -18, -12, -6, 0].map((db) => ({
+      ...label(db, r - 22, db < 0 ? "−" + -db : "0"),
+      hot: db >= -6,
+      optional: db === -18,
+    })),
+    // Zone names ride on their own arcs just outside the coloured bands.
+    // Each word is centred on the angular middle of its band, on a 30° arc so it never clips.
+    zoneLabels: [
+      { id: "vu-low", band: [-60, -45], text: "LOW", cls: "low" },
+      { id: "vu-good", band: [-36, -12], text: "GOOD", cls: "good" },
+      { id: "vu-clip", band: [-6, 0], text: "CLIP", cls: "hot" },
+    ].map((z) => {
+      const mid = (dbToDeg(z.band[0]) + dbToDeg(z.band[1])) / 2;
+      const at = (deg: number) => {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        return f(cx + Math.cos(rad) * (r + 14)) + " " + f(cy + Math.sin(rad) * (r + 14));
+      };
+      return { ...z, d: `M${at(mid - 15)} A ${r + 14} ${r + 14} 0 0 1 ${at(mid + 15)}` };
+    }),
+    needle: `${cx - 1.6},${cy} ${cx + 1.6},${cy} ${cx + 0.4},${cy - r - 4} ${cx - 0.4},${cy - r - 4}`,
+    peakMark: (db: number) => {
+      const [x, y] = pt(db, r + 1);
+      const [x1, y1] = pt(db - 0.9, r + 9);
+      const [x2, y2] = pt(db + 0.9, r + 9);
+      return `${f(x)},${f(y)} ${f(x1)},${f(y1)} ${f(x2)},${f(y2)}`;
+    },
+  };
+})();
+const TargetSpark = (props: { id: TargetId }) => (
+  <svg class="targetSpark" viewBox="0 0 34 15" width="34" height="15" aria-hidden="true">
+    <line x1="1" x2="33" y1="7.5" y2="7.5" class="sparkZero" />
+    <path d={targetSparkPath(props.id)} class="sparkLine" />
+  </svg>
+);
+const ProbeGlyph = (props: { kind: Probe }) => (
+  <svg class="probeGlyph" viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
+    {props.kind === "sweep" ? (
+      <path d="M1 8 Q4 2 7 8 T13 8 Q15.5 2 18 8 T22 8 Q23.8 2.5 25.5 8 T28.5 8 Q29.8 3 31 8 T33.2 8 Q34.1 3.2 35 8 T36.8 8 L39 8" />
+    ) : props.kind === "pink" ? (
+      <g class="glyphBars">
+        <rect x="2" y="2" width="3" height="12" rx="1" />
+        <rect x="7" y="3.5" width="3" height="10.5" rx="1" />
+        <rect x="12" y="5" width="3" height="9" rx="1" />
+        <rect x="17" y="6.5" width="3" height="7.5" rx="1" />
+        <rect x="22" y="8" width="3" height="6" rx="1" />
+        <rect x="27" y="9.5" width="3" height="4.5" rx="1" />
+        <rect x="32" y="11" width="3" height="3" rx="1" />
+      </g>
+    ) : (
+      <g class="glyphBars">
+        <rect x="2" y="5" width="3" height="9" rx="1" />
+        <rect x="7" y="4" width="3" height="10" rx="1" />
+        <rect x="12" y="6" width="3" height="8" rx="1" />
+        <rect x="17" y="4.5" width="3" height="9.5" rx="1" />
+        <rect x="22" y="5.5" width="3" height="8.5" rx="1" />
+        <rect x="27" y="4" width="3" height="10" rx="1" />
+        <rect x="32" y="5" width="3" height="9" rx="1" />
+      </g>
+    )}
+  </svg>
+);
 function App() {
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const [dark, setDark] = createSignal(systemTheme.matches);
@@ -85,7 +328,7 @@ function App() {
     document.documentElement.dataset.theme = value ? "dark" : "light";
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", value ? "#191b1d" : "#f9f8f4");
+      ?.setAttribute("content", value ? "#111214" : "#f2f0ea");
   }
   function toggleTheme() {
     customTheme = true;
@@ -118,20 +361,41 @@ function App() {
     [heard, setHeard] = createSignal(false),
     [busy, setBusy] = createSignal(""),
     [error, setError] = createSignal(""),
-    [level, setLevel] = createSignal(-100);
+    [task, setTask] = createSignal(""),
+    [errorAt, setErrorAt] = createSignal(""),
+    [level, setLevel] = createSignal(-100),
+    [peakLevel, setPeakLevel] = createSignal(-100);
+  let peakTimer: number | undefined;
+  createEffect(() => {
+    const cur = level();
+    if (cur <= -100) {
+      window.clearTimeout(peakTimer);
+      setPeakLevel(-100);
+      return;
+    }
+    if (cur >= peakLevel()) {
+      setPeakLevel(cur);
+      window.clearTimeout(peakTimer);
+      peakTimer = window.setTimeout(() => setPeakLevel(level()), 1400);
+    }
+  });
+  onCleanup(() => window.clearTimeout(peakTimer));
+  const [activeBand, setActiveBand] = createSignal<number | null>(null);
+  const [spectrum, setSpectrum] = createSignal<number[] | null>(null);
+  const [outLevel, setOutLevel] = createSignal(0);
   const [levels, setLevels] = createSignal<number[]>([]),
+    // 1/48-octave curve behind the 81 display points; null for old saved measurements.
+    [detail, setDetail] = createSignal<readonly number[] | null>(null),
     [settings, setSettings] = createSignal({ ...defaults }),
     [correlation, setCorrelation] = createSignal<number | null>(null);
   const [decay, setDecay] = createSignal<number | null>(null);
   const [saved, setSaved] = createSignal(lastMeasurement());
-  const [skippedSetup, setSkippedSetup] = createSignal(false);
   const [reused, setReused] = createSignal(false);
   const [method, setMethod] = createSignal<Probe>("sweep");
   const [baselineMethod, setBaselineMethod] = createSignal<Probe>("sweep");
   const [followup, setFollowup] = createSignal<{ key: string; levels: number[] }>();
   function skipStep() {
     if (step() === 0) {
-      setSkippedSetup(completedChecks() !== 2);
       next();
       return;
     }
@@ -140,11 +404,13 @@ function App() {
     if (previous && !isDemo()) {
       setBaselineMethod(previous.method ?? "sweep");
       setLevels([...previous.levels]);
+      setDetail(previous.detail ?? null);
       setCorrelation(previous.correlation);
       setDecay(previous.decaySeconds ?? null);
       setReused(true);
     } else {
       setLevels([...demo]);
+      setDetail(demoDetail);
       setCorrelation(null);
       setDecay(null);
       setDemo(true);
@@ -152,19 +418,93 @@ function App() {
     }
     next();
   }
+  const plainTargets = targets.filter((t) => !("source" in t));
+  const curveTargets = targets.filter((t) => "source" in t);
   const target = createMemo(() => targetLevels(settings().target));
-  const bands = createMemo(() => optimize(levels(), target(), settings()));
-  const estimated = createMemo(() => predicted(levels(), bands()));
+  // What each correction style would do here, so the list can show it before you pick.
+  const styleResults = createMemo(() =>
+    algorithms.map((a) => optimize(levels(), target(), { ...settings(), algorithm: a.id }, detail())),
+  );
+  // Every style is computed once for the previews; the chosen one is reused.
+  const bands = createMemo(() => styleResults()[algorithms.findIndex((a) => a.id === settings().algorithm)] ?? []);
+  const [trims, setTrims] = createSignal<number[]>(eqBands.map(() => 0));
+  const trimBands = createMemo(() =>
+    eqBands.flatMap((b, i) => (trims()[i] ? [{ frequency: b.hz, gain: trims()[i], q: trimQ }] : [])),
+  );
+  const recFaders = createMemo(() => fitGraphic(bands(), eqBands.map((b) => b.hz), trimQ));
+  // Everything that shapes the sound: auto cuts first, then your fader trims.
+  const filters = createMemo(() => [...bands(), ...trimBands()]);
+  // Predict on the detail curve, then sample it: a narrow cut on a narrow mode stays exact.
+  const estimated = createMemo(() => {
+    const fine = detail();
+    if (!fine) return predicted(levels(), filters());
+    return toDisplay(fine.map((v, i) => filters().reduce((sum, b) => sum + bandResponse(fineFs[i], b), v)));
+  });
   const picks = createMemo(() => listeningPicks(estimated().map((v, i) => v - levels()[i])));
-  const checkKey = () => JSON.stringify([settings(), device(), output()]);
+  const checkKey = () => JSON.stringify([settings(), trims(), device(), output()]);
   const checkedLevels = () => followup()?.key === checkKey() ? followup()?.levels : undefined;
+  const staleCheck = () => !!followup() && !checkedLevels();
+  const gain = (g: number) => (g < 0 ? "−" : "+") + Math.abs(g).toFixed(1) + " dB";
+  const deepest = () =>
+    bands().reduce((a, b) => (b.gain < a.gain ? b : a), bands()[0]);
+  const [notice, setNotice] = createSignal("");
+  async function copyCuts() {
+    const text = [
+      "Graphic EQ sliders:",
+      ...eqBands.map((b, i) => "  " + b.label + " Hz: " + gain(recFaders()[i] + trims()[i])),
+      "Parametric EQ:",
+      ...filters().map((b, i) => "  " + (i < bands().length ? "Cut " + (i + 1) : "Trim") + ": " + b.frequency + " Hz, " + gain(b.gain) + ", Q " + b.q),
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice("Copied both setups");
+    } catch {
+      setNotice("Copy failed. Select the table and copy it instead.");
+    }
+  }
   const [url, setUrl] = createSignal(""),
     [fileName, setFileName] = createSignal(""),
-    [applied, setApplied] = createSignal(false);
+    [applied, setApplied] = createSignal(false),
+    [playing, setPlaying] = createSignal(false),
+    [time, setTime] = createSignal(0),
+    [duration, setDuration] = createSignal(0);
   let controller: AbortController | undefined,
     help!: HTMLDialogElement,
-    audio!: HTMLAudioElement,
+    audio: HTMLAudioElement | undefined,
     playback: ReturnType<typeof player> | undefined;
+  // Retune the live filters whenever the cuts change, so a new target is heard at once.
+  createEffect(() => {
+    const cuts = filters(), on = applied();
+    playback?.set(cuts, on);
+  });
+  // Reset inspected band when the band count shrinks or settings change.
+  createEffect(() => {
+    const count = bands().length;
+    if (activeBand() !== null && activeBand()! >= count) setActiveBand(null);
+  });
+  // Live FFT spectrum silhouette & output activity while a track plays.
+  createEffect(() => {
+    if (!playing()) {
+      setSpectrum(null);
+      setOutLevel(0);
+      return;
+    }
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+    let raf = 0;
+    const scratch = new Array<number>(81).fill(0);
+    const tick = () => {
+      if (!playing()) return;
+      if (playback) {
+        const rms = playback.spectrum(scratch);
+        setSpectrum([...scratch]);
+        setOutLevel(rms);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    onCleanup(() => cancelAnimationFrame(raf));
+  });
   const refresh = async () => {
     const list = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
     setDevices(list);
@@ -172,10 +512,66 @@ function App() {
       stop();
       setTone(false);
       setHeard(false);
-      setError("Your selected speaker is unavailable. Reconnect it or choose another output in Connect.");
+      setErrorAt("");
+      setError("Your selected speaker is unavailable. Reconnect it or choose another output in Setup.");
     }
   };
   const refreshDevices = () => void refresh().catch(() => {});
+  function togglePlay() {
+    if (!audio || !url()) return;
+    if (audio.paused) void audio.play();
+    else audio.pause();
+  }
+  function nextTrack(step = 1) {
+    const list = picks().length ? picks().map((p) => p.track) : tracks;
+    const i = list.findIndex((t) => t.file === track()?.file);
+    selectTrack(list[(Math.max(i, step > 0 ? -1 : 0) + step + list.length) % list.length].file);
+  }
+  onMount(() => {
+    // Left-hand map (QWERTY) so the right hand can stay on the mouse:
+    // G go, Shift+Q/E steps, A/B/S compare, Space play, Z/X seek, T track, 1-4 target.
+    // Q/E (sound ranges) live in Visual.tsx.
+    const keys = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (help.open || e.altKey) return;
+      const go = () => {
+        const primary = document.querySelector<HTMLButtonElement>("[data-main]");
+        if (primary && !primary.disabled) {
+          e.preventDefault();
+          primary.click();
+        }
+      };
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") return go();
+      if (e.metaKey || e.ctrlKey) return;
+      if (el.closest("textarea, select, input:not([type=radio]):not([type=checkbox]):not([type=range])")) return;
+      if (e.key === "Escape" && busy()) return stop();
+      if (e.key === "?") return help.showModal();
+      const key = e.key.toLowerCase();
+      if (e.shiftKey && (key === "q" || key === "e")) {
+        const i = step() + (key === "q" ? -1 : 1);
+        if (i >= 0 && i <= unlocked() && i < steps.length && !busy()) navigate(i);
+        return;
+      }
+      if (e.shiftKey && key === "f" && step() === 2 && !busy()) return nextTrack(-1);
+      if (e.shiftKey) return;
+      if (key === "g") return go();
+      if (step() !== 2 || busy()) return;
+      if (/^[1-4]$/.test(key)) setSettings({ ...settings(), target: plainTargets[Number(key) - 1].id });
+      // Left hand on the home row: A original, S corrected, D flip, F next track.
+      else if (key === "a") apply(false);
+      else if (key === "s" && filters().length) apply(true);
+      else if (key === "d" && filters().length) apply(!applied());
+      else if (key === "f") nextTrack();
+      else if (key === " " && !el.closest("button, a, summary, label")) {
+        e.preventDefault();
+        togglePlay();
+      } else if ((key === "z" || key === "x") && audio) {
+        audio.currentTime = Math.max(0, audio.currentTime + (key === "z" ? -5 : 5));
+      }
+    };
+    window.addEventListener("keydown", keys);
+    onCleanup(() => window.removeEventListener("keydown", keys));
+  });
   onMount(() => {
     refreshDevices();
     navigator.mediaDevices?.addEventListener("devicechange", refreshDevices);
@@ -185,10 +581,15 @@ function App() {
     controller?.abort();
     controller = undefined;
     setBusy("");
+    setTask("");
     setLevel(-100);
     audio?.pause();
   }
+  // Returning to Tune resumes the last library track where it stopped.
+  const resume = { url: "", time: 0 };
   function clearPlayer() {
+    if (url() && !url().startsWith("blob:"))
+      Object.assign(resume, { url: url(), time: audio?.currentTime ?? 0 });
     audio?.pause();
     void playback?.close();
     playback = undefined;
@@ -196,6 +597,7 @@ function App() {
     setUrl("");
     setFileName("");
     setApplied(false);
+    setPlaying(false);
   }
   onCleanup(() => {
     stop();
@@ -204,13 +606,16 @@ function App() {
     window.removeEventListener("pagehide", stop);
   });
   function navigate(i: number) {
-    if (i === 3 && step() === 3) return;
+    if (i === 2 && step() === 2) return;
     stop();
     clearPlayer();
     setError("");
-    if (i === 3) setUrl(trackUrl((picks()[0]?.track ?? tracks[0]).file));
+    setErrorAt("");
+    setNotice("");
+    if (i === 2) setUrl(resume.url || trackUrl((picks()[0]?.track ?? tracks[0]).file));
     setStep(i);
     window.scrollTo(0, 0);
+    queueMicrotask(() => document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true }));
   }
   function next() {
     const i = step() + 1;
@@ -218,7 +623,14 @@ function App() {
     navigate(i);
   }
   function mode() {
+    if (
+      !isDemo() &&
+      levels().length &&
+      !confirm("Open the demo? Your current measurement and settings on this page will be cleared.")
+    )
+      return;
     navigate(0);
+    Object.assign(resume, { url: "", time: 0 });
     setDemo(!isDemo());
     unlock(0);
     setTone(false);
@@ -226,15 +638,18 @@ function App() {
     setName("");
     setFollowup(undefined);
     setLevels([]);
+    setDetail(null);
     setCorrelation(null);
     setDecay(null);
     setSettings({ ...defaults });
+    setTrims(eqBands.map(() => 0));
     setReused(false);
-    setSkippedSetup(false);
   }
   async function run(kind: "mic" | "tone" | "sweep" | "verify") {
     stop();
     setError("");
+    setErrorAt("");
+    setTask(kind);
     const key = checkKey();
     const active = new AbortController();
     controller = active;
@@ -243,6 +658,11 @@ function App() {
       unlock(0);
     }
     setBusy(kind === "tone" ? "Playing a soft tone…" : "Opening microphone…");
+    // ponytail: fixed 3 s guess for a pending permission prompt; no API reports it directly.
+    const waiting = setTimeout(() => {
+      if (controller === active && busy() === "Opening microphone…")
+        setBusy("Waiting for microphone access. Check the prompt in your browser's address bar.");
+    }, 3000);
     try {
       if (kind === "tone") {
         await testTone(active.signal, output());
@@ -256,7 +676,7 @@ function App() {
           setLevel,
           setBusy,
           kind === "verify" ? baselineMethod() : method(),
-          kind === "verify" ? bands() : [],
+          kind === "verify" ? filters() : [],
         );
         if (active.signal.aborted) return;
         if (kind === "mic") {
@@ -266,14 +686,17 @@ function App() {
           setFollowup({ key, levels: result.levels });
         } else {
           setBaselineMethod(method());
+          setDemo(false);
           setFollowup(undefined);
           setLevels(result.levels);
+          setDetail(result.detail);
           setCorrelation(result.correlation);
           setDecay(result.decaySeconds);
           setReused(false);
           if (result.correlation !== null) {
             const entry = {
               levels: result.levels,
+              detail: result.detail,
               correlation: result.correlation,
               decaySeconds: result.decaySeconds,
               method: method(),
@@ -288,35 +711,22 @@ function App() {
         }
       }
     } catch (e) {
-      if (!active.signal.aborted)
+      if (!active.signal.aborted) {
+        setErrorAt(kind);
         setError(String(e instanceof Error ? e.message : e).split("\n")[0]);
+      }
     } finally {
+      clearTimeout(waiting);
       if (controller === active) {
         controller = undefined;
         setBusy("");
+        setTask("");
         setLevel(-100);
       }
     }
   }
-  function openMeasurement() {
-    navigate(1);
-    setDemo(false);
-    setReused(false);
-    setFollowup(undefined);
-    setLevels([]);
-    setCorrelation(null);
-    setDecay(null);
-    unlock(1);
-  }
-  function advance() {
-    if (step() === 1) {
-      openMeasurement();
-      void run("sweep");
-    } else {
-      if (step() === 0) setSkippedSetup(false);
-      next();
-    }
-  }
+  // From the demo, a real measurement starts clean at Setup.
+  const measureRoom = () => (isDemo() ? mode() : navigate(1));
   function loadFile(file?: File) {
     if (!file) return;
     audio?.pause();
@@ -327,6 +737,7 @@ function App() {
   }
   const track = () => tracks.find((t) => url() === trackUrl(t.file));
   function selectTrack(file: string) {
+    if (track()?.file === file) return;
     audio?.pause();
     if (url().startsWith("blob:")) URL.revokeObjectURL(url());
     setFileName("");
@@ -335,7 +746,6 @@ function App() {
   }
   function apply(on: boolean) {
     setApplied(on);
-    playback?.apply(on);
   }
   function exportFile() {
     const profile = Schema.decodeUnknownSync(Profile)({
@@ -347,7 +757,8 @@ function App() {
       source: isDemo() ? "demo" : "measurement",
       frequenciesHz: levels().map((_, i) => freq(i)),
       levels: levels(),
-      filters: bands(),
+      detailLevels: detail() ?? undefined,
+      filters: filters(),
       measurementMethod: isDemo() ? undefined : baselineMethod(),
       checkedLevels: checkedLevels(),
     });
@@ -359,6 +770,7 @@ function App() {
     );
     link.download = "roomform-" + profile.source + ".json";
     link.click();
+    setNotice("Saved " + link.download);
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   const completedChecks = () => Number(Boolean(name())) + Number(heard());
@@ -382,11 +794,11 @@ function App() {
               ? "saved measurement"
               : "measurement",
         settings: settings(),
-        filters: bands(),
+        filters: filters(),
         peakSweepCorrelation: correlation(),
         decaySeconds: decay(),
-        track: step() === 3 ? (track()?.file ?? "local file") : null,
-        playback: step() === 3 ? (applied() ? "corrected" : "original") : null,
+        track: step() === 2 ? (track()?.file ?? "local file") : null,
+        playback: step() === 2 ? (applied() ? "corrected" : "original") : null,
       }),
       openDemo: () => {
         requireStep(0);
@@ -399,82 +811,202 @@ function App() {
         requireStep(2);
         setSettings({ ...settings(), target });
       },
-      openListen: () => {
-        requireStep(2);
-        next();
-      },
       chooseTrack: (file) => {
-        requireStep(3);
-        if (track()?.file !== file) selectTrack(file);
+        requireStep(2);
+        selectTrack(file);
       },
       compare: (corrected) => {
-        requireStep(3);
+        requireStep(2);
         apply(corrected);
       },
     });
     onCleanup(dispose);
   });
-  const StepActions = () => (
-<div class="actions">
-            <Show
-              when={busy()}
-              fallback={
-                <button
-                  class="primary"
-                  disabled={!ready()}
-                  onClick={() => (step() === 4 ? exportFile() : advance())}
-                >
-                  {
-                    [
-                      "Continue to measure",
-                      "Measure my room",
-                      "Listen to correction",
-                      "View results",
-                      "Export room profile",
-                    ][step()]
-                  }
-                  {step() === 4 ? (
-                    <Download size={16} />
-                  ) : (
-                    <ArrowRight size={16} />
-                  )}
-                </button>
-              }
-            >
-              <button class="primary" onClick={stop}>
-                <Square size={14} /> Stop
-              </button>
-              <small role="status">{busy()}</small>
-            </Show>
-            <Show when={step() === 0 && !ready() && !busy()}>
-              <button class="skipAction" onClick={skipStep}>
-                Skip setup checks
-              </button>
-            </Show>
-            <Show when={step() >= 2 && (isDemo() || reused())}>
-              <button class="secondary" onClick={openMeasurement}>
-                Measure my room
-              </button>
-            </Show>
-            <Show when={step() === 1 && isDemo() && !busy()}>
-              <button class="skipAction" onClick={skipStep}>
-                Load example response
-              </button>
-            </Show>
-            <Show when={step() === 1 && !busy() && !isDemo()}>
-              <button class="skipAction" onClick={skipStep}>
-                {saved()
-                  ? "Skip test · Use saved measurement"
-                  : "Skip test · Use example data"}
-              </button>
-              <Show when={saved()}>
-                <p class="savedHint">
-                  Last measured {saved()?.date}. Reuse it for the same room and
-                  speaker setup.
-                </p>
-              </Show>
-            </Show>
+  const targetName = () => targets.find((t) => t.id === settings().target)?.name;
+  const source = () =>
+    isDemo()
+      ? "Example room"
+      : reused()
+        ? "Saved measurement · " + saved()?.date
+        : "Measured " + (saved()?.date ?? "this session");
+  const Status = (props: { kind: string }) => (
+    <>
+      <Show when={task() === props.kind && busy()}>
+        <p class="inlineStatus" role="status">
+          {busy()} <button class="tertiary small" onClick={stop}>Cancel</button>
+        </p>
+      </Show>
+      <Show when={errorAt() === props.kind && error()}>
+        <p class="inlineError" role="alert">{error()}</p>
+      </Show>
+    </>
+  );
+  // What actually happened on each step, so the stepper never claims a skipped check.
+  const stepNote = (i: number) => {
+    if (unlocked() <= i || isDemo() && i === 0) return "";
+    if (i === 0) return completedChecks() === 2 ? "" : "Skipped";
+    if (i === 1) return isDemo() ? "Example" : reused() ? "Saved" : "";
+    return "";
+  };
+  // A compact radio row: the description shows only for the chosen option.
+  const Choice = (props: {
+    group: string;
+    value: string;
+    checked: boolean;
+    onPick: () => void;
+    title: string;
+    detail?: string;
+    technical?: string;
+    visual?: JSX.Element;
+    meta?: string;
+    keycap?: string;
+    tags?: string;
+  }) => (
+    <label class="choice">
+      <input type="radio" name={props.group} value={props.value} checked={props.checked} onChange={props.onPick} />
+      <span class="choiceBody">
+        <span class="choiceHead">
+          <strong>{props.title}</strong>
+          <Show when={props.meta}>
+            <span class="choiceMeta num">{props.meta}</span>
+          </Show>
+          <Show when={props.visual}>{props.visual}</Show>
+          <Show when={props.keycap}>
+            <kbd aria-hidden="true">{props.keycap}</kbd>
+          </Show>
+        </span>
+        <Show when={props.tags}>
+          <span class="choiceTags">{props.tags}</span>
+        </Show>
+        <Show when={props.checked && props.detail}>
+          <small>{props.detail}</small>
+        </Show>
+        <Show when={props.checked && props.technical}>
+          <small class="tech">{props.technical}</small>
+        </Show>
+      </span>
+    </label>
+  );
+  const TargetChoice = (t: (typeof targets)[number], key?: number) => (
+    <Choice
+      keycap={key ? String(key) : undefined}
+      tags={"Good for " + t.genres}
+      group="target"
+      value={t.id}
+      checked={settings().target === t.id}
+      onPick={() => setSettings({ ...settings(), target: t.id })}
+      title={t.name}
+      detail={t.use}
+      technical={t.technical}
+      visual={<TargetSpark id={t.id} />}
+    />
+  );
+  const Meter = () => {
+    const active = () => level() > -100;
+    const clamped = () => Math.max(-60, Math.min(0, active() ? level() : -60));
+    const needleDeg = () => vuGeom.dbToDeg(clamped());
+    const statusLabel = () =>
+      task() === "sweep"
+        ? "Recording sweep"
+        : task() === "mic"
+          ? "Listening"
+          : active()
+            ? "Live input"
+            : "Standby";
+    return (
+      <section class="meterPanel" classList={{ sweeping: task() === "sweep", live: active() }} aria-label="Input level meter">
+        <div class="meterHead">
+          <div class="meterLabel">
+            <i class="meterLed" aria-hidden="true" />
+            <span class="engraved">Input level</span>
+            <span class="meterState">{statusLabel()}</span>
           </div>
+          <span class="meterPeak num">
+            Peak {peakLevel() > -60 ? "−" + Math.abs(Math.round(peakLevel())) : "—"} <small>dBFS</small>
+          </span>
+        </div>
+        <div class="vuWindow" aria-hidden="true">
+          <svg viewBox="0 0 320 182" class="vuDial">
+            <For each={vuGeom.zones}>{(z) => <path class={"vuZone " + z.cls} d={z.d} />}</For>
+            <path class="vuArc" d={vuGeom.scale} />
+            <For each={vuGeom.ticks}>
+              {(t) => <line class={"vuTick " + t.kind} classList={{ hot: t.hot }} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} />}
+            </For>
+            <For each={vuGeom.labels}>
+              {(l) => (
+                <text class="vuNum" classList={{ hot: l.hot, optional: l.optional }} x={l.x} y={l.y} text-anchor="middle">
+                  {l.text}
+                </text>
+              )}
+            </For>
+            <For each={vuGeom.zoneLabels}>
+              {(l) => (
+                <>
+                  <path id={l.id} d={l.d} fill="none" />
+                  <text class={"vuZoneLabel " + l.cls}>
+                    <textPath href={"#" + l.id} startOffset="50%" text-anchor="middle">
+                      {l.text}
+                    </textPath>
+                  </text>
+                </>
+              )}
+            </For>
+            <text class="vuValue num" x={vuGeom.cx} y="112" text-anchor="middle">
+              {active() ? (level() < 0 ? "−" + Math.abs(Math.round(level())) : Math.round(level())) : "—"}
+            </text>
+            <text class="vuCaption" x={vuGeom.cx} y="128" text-anchor="middle">dBFS</text>
+            <Show when={peakLevel() > -60}>
+              <polygon class="vuPeak" points={vuGeom.peakMark(Math.min(0, peakLevel()))} />
+            </Show>
+            <g class="vuNeedle" style={{ transform: `rotate(${needleDeg().toFixed(1)}deg)` }}>
+              <polygon points={vuGeom.needle} />
+            </g>
+            <circle class="vuPivotOuter" cx={vuGeom.cx} cy={vuGeom.cy} r="9" />
+            <circle class="vuPivotInner" cx={vuGeom.cx} cy={vuGeom.cy} r="3.5" />
+          </svg>
+        </div>
+        <Show when={task() === "sweep"}>
+          <div class="sweepTrack" aria-hidden="true">
+            <div class="sweepFill" />
+          </div>
+        </Show>
+      </section>
+    );
+  };
+  const StepActions = () => (
+    <div class="actions">
+      <Show when={step() === 0 && !ready() && !busy()}>
+        <button class="tertiary" onClick={skipStep}>
+          <SkipForward size={16} /> Skip setup checks
+        </button>
+      </Show>
+      <Show when={step() === 1 && !busy()}>
+        <button class="tertiary" onClick={isDemo() ? mode : skipStep}>
+          {isDemo() ? <Mic size={16} /> : saved() ? <History size={16} /> : <FlaskConical size={16} />}
+          {isDemo() ? "Measure my room instead" : saved() ? "Use saved measurement" : "Try with example data"}
+        </button>
+      </Show>
+      <Show
+        when={task() === "sweep"}
+        fallback={
+          <button
+            class="primary"
+            data-main
+            aria-keyshortcuts="G Control+Enter Meta+Enter"
+            disabled={!ready() || !!busy()}
+            onClick={() => (step() === 0 ? next() : isDemo() ? skipStep() : void run("sweep"))}
+          >
+            {step() === 0 ? "Continue" : isDemo() ? "Load example room" : "Start measurement"}
+            <kbd class="onAccent" aria-hidden="true">G</kbd>
+          </button>
+        }
+      >
+        <p class="inlineStatus" role="status">{busy()}</p>
+        <button class="primary" onClick={stop} aria-keyshortcuts="Escape">
+          <Square size={14} /> Stop <kbd class="onAccent" aria-hidden="true">Esc</kbd>
+        </button>
+      </Show>
+    </div>
   );
   return (
     <>
@@ -484,11 +1016,32 @@ function App() {
             <AudioLines aria-hidden="true" />
             Roomform
           </div>
-          <span class="product">Room correction</span>
+          <nav class="stepper" aria-label="Calibration steps">
+            <For each={steps}>
+              {(s, i) => (
+                <button
+                  classList={{ active: step() === i(), done: unlocked() > i() }}
+                  disabled={i() > unlocked() || !!busy()}
+                  aria-current={step() === i() ? "step" : undefined}
+                  onClick={() => navigate(i())}
+                >
+                  <span class="stepNum">
+                    <Show when={unlocked() > i() && !stepNote(i()) && step() !== i()} fallback={i() + 1}>
+                      <Check size={12} aria-label={"Step " + (i() + 1) + " complete"} />
+                    </Show>
+                  </span>
+                  {s}
+                  <Show when={stepNote(i())}>
+                    <small>{stepNote(i())}</small>
+                  </Show>
+                </button>
+              )}
+            </For>
+          </nav>
           <div class="tools">
-            <button class="demo" onClick={mode}>
+            <button class="demo" classList={{ on: isDemo() }} onClick={mode}>
               <FlaskConical size={16} />
-              {isDemo() ? "Exit demo" : "Explore demo"}
+              {isDemo() ? "Exit demo" : "Demo"}
             </button>
             <button
               class="icon"
@@ -498,561 +1051,560 @@ function App() {
             >
               {dark() ? <Sun /> : <Moon />}
             </button>
-            <button
-              class="icon"
-              aria-label="Open studio guide"
-              title="Studio guide"
-              onClick={() => help.showModal()}
-            >
+            <button class="icon" aria-label="Open guide and shortcuts" title="Guide and shortcuts (?)" onClick={() => help.showModal()}>
               <CircleHelp />
             </button>
           </div>
         </div>
       </header>
-      <main>
-        <div class="rail">
-          <h2>Calibration</h2>
-          <nav aria-label="Calibration steps">
-            <For each={steps}>
-              {(s, i) => (
-                <button
-                  classList={{ active: step() === i(), done: unlocked() > i() }}
-                  disabled={i() > unlocked() || !!busy()}
-                  aria-current={step() === i() ? "step" : undefined}
-                  onClick={() => navigate(i())}
-                >
-                  <span class="stepNum">{i() + 1}</span>
-                  <span class="stepLabel">{s}</span>
-                  <Show
-                    when={
-                      unlocked() > i() &&
-                      step() !== i() &&
-                      !(i() === 0 && skippedSetup()) &&
-                      !(i() === 1 && (reused() || isDemo()))
-                    }
-                  >
-                    <Check class="stepCheck" size={14} aria-label="Completed" />
-                  </Show>
-                </button>
-              )}
-            </For>
-          </nav>
-        </div>
-        <article>
-          <Show when={isDemo()}>
-            <div class="demoNote">
-              <FlaskConical size={16} />
-              Demo · Example data
-            </div>
-          </Show>
-          <h1>{titles[step()]}</h1>
+      <main classList={{ wide: step() === 2 }}>
+        <Show when={step() < 2}>
+          <h1 tabindex="-1">{titles[step()]}</h1>
           <p class="intro">
-            {isDemo() && step() === 0
-              ? "Explore the calibration steps with an example room. No microphone is needed."
+            {isDemo()
+              ? step() === 0
+                ? "Demo mode uses an example room, so no microphone or speaker check is needed."
+                : "Demo mode loads an example room instead of playing a test sound."
               : descriptions[step()]}
           </p>
-          <Show when={step() >= 2 && reused()}>
-            <p class="savedHint">
-              Using your saved measurement from {saved()?.date}.
-            </p>
-          </Show>
-          <Show when={step() === 0}>
-            <Show when={!isDemo()}>
-              <p class="setupProgress" role="status">
-                {completedChecks()} of 2 checks complete
-              </p>
-            </Show>
-            <div class="sectionTitle">
-              <span class="checkNumber" classList={{ complete: !!name() }}>
-                1
-              </span>
-              <label for="mic">Check microphone input</label>
-            </div>
-            <div class="inputRow">
-              <select
-                id="mic"
-                disabled={isDemo() || !!busy()}
-                value={device()}
-                onChange={(e) => {
-                  setDevice(e.currentTarget.value);
-                  setName("");
-                  unlock(0);
-                }}
-              >
-                <option value="">
-                  {isDemo()
-                    ? "Example microphone"
-                    : "System default microphone"}
-                </option>
-                <For
-                  each={devices().filter(
-                    (d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default",
-                  )}
-                >
-                  {(d, i) => (
-                    <option value={d.deviceId}>
-                      {d.label || "Microphone " + (i() + 1)}
-                    </option>
-                  )}
-                </For>
-              </select>
-              <button
-                class={name() ? "secondary" : "primary"}
-                disabled={isDemo() || !!busy()}
-                onClick={() => void run("mic")}
-              >
-                {name() ? <Check /> : <Mic />}
-                {name() ? "Input checked" : "Check microphone"}
-              </button>
-            </div>
-            <p class="hint">
-              Place the microphone at ear height where you listen. Speak briefly
-              during the check.
-            </p>
-          </Show>
-          <Show when={step() === 1}>
-            <fieldset class="targetChoices" disabled={!!busy()}>
-              <legend>Choose a test sound</legend>
-              <For each={Object.entries(probes)}>{([id, probe]) => (
-                <label class="targetOption">
-                  <input type="radio" name="test-sound" value={id} checked={method() === id}
-                    onChange={() => setMethod(id as Probe)} />
-                  <span><strong>{probe.name}</strong><small>{probe.cue}</small></span>
-                </label>
-              )}</For>
-            </fieldset>
-            <p class="hint">Start at low volume. Stay quiet for the four-second test and a moment afterward.</p>
-          </Show>
-          <Show when={step() === 0 || step() === 1}>
-            <section class="instrument" aria-label="Input level meter">
-              <div class="readout">
-                <span>Microphone level</span>
-                <strong>
-                  {level() > -100 ? Math.round(level()) : "—"}{" "}
-                  <small>dBFS</small>
-                </strong>
-              </div>
-              <div class="meter" aria-hidden="true">
-                <For each={Array.from({ length: 48 })}>
-                  {(_, i) => (
-                    <i classList={{ lit: level() > -60 + (i() * 60) / 48 }} />
-                  )}
-                </For>
-              </div>
-              <div class="ruler">
-                <span>−60</span>
-                <span>−48</span>
-                <span>−36</span>
-                <span>−24</span>
-                <span>−12</span>
-                <span>0</span>
-              </div>
-              <p class="meterNote">
-                {isDemo()
-                  ? "The meter stays idle in demo mode."
-                  : "More bars mean a louder input. If they reach 0, lower the microphone level."}
-              </p>
-            </section>
-          </Show>
-          <Show when={step() === 0}>
-            <div class="speakerRow">
+        </Show>
+        <Show when={step() === 0 && !isDemo()}>
+          <ol class="checks">
+            <li classList={{ done: !!name() }}>
+              <span class="mark">{name() ? <Check size={14} aria-label="Checked" /> : 1}</span>
               <div>
-                <div class="sectionTitle">
-                  <span class="checkNumber" classList={{ complete: heard() }}>
-                    2
-                  </span>
-                  <h2>Check speaker output</h2>
-                </div>
-                <Show when={canChooseOutput} fallback={
-                  <p class="hint">Choose your speakers in your device’s sound settings.</p>
-                }>
-                  <select aria-label="Speaker output" disabled={!!busy()}
-                    onChange={(e) => {
-                      setOutput(e.currentTarget.value);
-                      setTone(false);
-                      setHeard(false);
-                      setError("");
-                      unlock(0);
-                    }}>
-                    <option value="" selected={!output()}>System default speakers</option>
-                    <Show when={output() && !devices().some(d => d.deviceId === output())}>
-                      <option value={output()} selected disabled>Selected speaker unavailable</option>
-                    </Show>
-                    <For each={devices().filter(d => d.kind === "audiooutput" && d.deviceId && d.deviceId !== "default")}>
-                      {(d, i) => <option value={d.deviceId} selected={output() === d.deviceId}>{d.label || "Speaker " + (i() + 1)}</option>}
-                    </For>
-                  </select>
-                  <p class="hint">Missing a speaker? Run the microphone check to reveal more devices, or choose it in your system sound settings.</p>
-                </Show>
-                <p class="hint">
-                  {heard()
-                    ? "You confirmed you heard the tone."
-                    : "Start at low volume. Play the tone, then confirm you heard it."}
-                </p>
-              </div>
-              <div class="toneActions">
-                <button
-                  class={name() && !tone() ? "primary" : "secondary"}
-                  disabled={isDemo() || !!busy()}
-                  onClick={() => void run("tone")}
-                >
-                  <Play />
-                  {tone() ? "Replay test tone" : "Play test tone"}
-                </button>
-                <Show when={tone() && !heard()}>
-                  <button
-                    class="primary"
+                <label class="checkTitle" for="mic">Microphone</label>
+                <p class="hint">Place it at ear height where you listen. Speak briefly during the check.</p>
+                <div class="inputRow">
+                  <select
+                    id="mic"
                     disabled={!!busy()}
-                    onClick={() => setHeard(true)}
+                    value={device()}
+                    onChange={(e) => {
+                      setDevice(e.currentTarget.value);
+                      setName("");
+                      unlock(0);
+                    }}
                   >
-                    <Check />I heard the tone
+                    <option value="">System default microphone</option>
+                    <For each={devices().filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default")}>
+                      {(d, i) => <option value={d.deviceId}>{d.label || "Microphone " + (i() + 1)}</option>}
+                    </For>
+                  </select>
+                  <button class={name() ? "secondary" : "primary"} disabled={!!busy()} onClick={() => void run("mic")}>
+                    <Mic size={16} />
+                    {name() ? "Check again" : "Check microphone"}
                   </button>
-                </Show>
-              </div>
-            </div>
-          </Show>
-          <Show when={step() === 2 || step() === 4}>
-            <section class="advice" aria-label="Correction summary">
-              <h2>{bands().length ? "Suggested correction" : "No cuts suggested"}</h2>
-              <p>{bands().length ? ("Turn down " + bands().length + (bands().length === 1 ? " group of notes" : " groups of notes") + " by up to " + Math.max(...bands().map(b => -b.gain)) + " dB.") : "Your current settings leave the sound unchanged."}</p>
-              <StepActions />
-            </section>
-            <Show when={step() === 2}>
-              <details class="settingsGroup">
-                <summary>Listening target <span>{targets.find(t => t.id === settings().target)?.name}</span></summary>
-              <fieldset class="targetChoices" disabled={!!busy()}>
-                <legend>How do you like your music?</legend>
-                <For each={targets}>
-                  {(t) => (
-                    <label class="targetOption">
-                      <input
-                        type="radio"
-                        name="target"
-                        value={t.id}
-                        checked={settings().target === t.id}
-                        onChange={() =>
-                          setSettings({ ...settings(), target: t.id })
-                        }
-                      />
-                      <span>
-                        <strong>{t.name}</strong>
-                        <small>{t.technical}</small><small>{t.use}</small>
-                      </span>
-                    </label>
-                  )}
-                </For>
-              </fieldset>
-              <Show when={targets.find(t => t.id === settings().target && "source" in t)} keyed>{preset => {
-                return "source" in preset && <a class="hint" href={preset.source} target="_blank" rel="noreferrer">Published curve data</a>;
-              }}</Show>
-              </details>
-            </Show>
-            <Curve
-              levels={levels()}
-              target={target()}
-              q={settings().q}
-              checked={checkedLevels()}
-              estimated={estimated()}
-              demo={isDemo()}
-            />
-            <Show when={step() === 2}>
-              <details class="settingsGroup">
-                <summary>Correction settings <span>{algorithms.find(a => a.id === settings().algorithm)?.technical} · {settings().maxCut} dB max</span></summary>
-              <fieldset class="targetChoices" disabled={!!busy()}>
-                <legend>How should Roomform choose the cuts?</legend>
-                <For each={algorithms}>{a => (
-                  <label class="targetOption">
-                    <input type="radio" name="algorithm" value={a.id} checked={settings().algorithm === a.id}
-                      onChange={() => setSettings({ ...settings(), algorithm: a.id })} />
-                    <span><strong>{a.name}</strong><small>{a.technical}</small><small>{a.use}</small></span>
-                  </label>
-                )}</For>
-              </fieldset>
-              <fieldset class="limits" disabled={!!busy()}>
-                <legend>Correction settings</legend>
-                <label>
-                  How much quieter?
-                  <select
-                    value={settings().maxCut}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings(),
-                        maxCut: Number(e.currentTarget.value),
-                      })
-                    }
-                  >
-                    <For each={[1, 2, 3, 4, 5, 6]}>
-                      {(n) => <option value={n}>{n} dB</option>}
-                    </For>
-                  </select>
-                  <small>
-                    Sets the most one loud spot can be turned down. Start small.
-                  </small>
-                </label>
-                <label>
-                  How wide a change? (Q)
-                  <select
-                    value={settings().q}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings(),
-                        q: Number(e.currentTarget.value),
-                      })
-                    }
-                  >
-                    <For each={[0.7, 1, 1.4, 2, 3]}>
-                      {(n) => <option value={n}>{n}</option>}
-                    </For>
-                  </select>
-                  <small>
-                    A small number turns down nearby notes too. A large number
-                    focuses on a smaller group of notes.
-                  </small>
-                </label>
-                <label>
-                  How high to adjust?
-                  <select
-                    value={settings().maxHz}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings(),
-                        maxHz: Number(e.currentTarget.value),
-                      })
-                    }
-                  >
-                    <For each={[160, 250, 500, 800]}>
-                      {(n) => <option value={n}>{n} Hz</option>}
-                    </For>
-                  </select>
-                  <small>
-                    A low number keeps the focus on deep sounds. Raise it to
-                    include higher notes.
-                  </small>
-                </label>
-              </fieldset>
-              <p class="hint">
-                The app can turn down up to three loud spots. Watch the
-                estimated line change as you try different settings.
-              </p>
-              </details>
-            </Show>
-            <Show when={step() === 2}>
-              <section class="rangeNote">
-                <h3>Check the correction in your room</h3>
-                <Show when={!isDemo() && bands().length} fallback={<p>{isDemo()
-                  ? "Measure your own room first to check a correction at your seat."
-                  : "These settings leave the sound unchanged. There are no filters to test."}</p>}>
-                  <p>Keep the microphone in the same spot and leave the speaker volume where it was. We’ll play the same test with your current settings and add what the microphone hears to the chart.</p>
-                  <button class="secondary" disabled={!!busy()} onClick={() => void run("verify")}>
-                    <Radio />{checkedLevels() ? "Check again" : "Measure with correction"}
-                  </button>
-                  <Show when={busy()}><button class="secondary" onClick={stop}><Square size={14} /> Stop test</button><small role="status">{busy()}</small></Show>
-                  <Show when={checkedLevels()}><p role="status">The chart now shows both recordings. Short dashes mark the sound with correction.</p></Show>
-                </Show>
-              </section>
-            </Show>
-            <details class="settingsGroup">
-              <summary>Measurement details <span>Room decay and filter values</span></summary>
-            <Show when={correlation() !== null}>
-              <p class="hint">
-                Test sound match: {correlation()?.toFixed(2)} out of 1. A higher
-                number means the microphone heard something closer to the tone
-                the speakers played.
-              </p>
-            </Show>
-            <section class="rangeNote">
-              <h3>How long sound lingers</h3>
-              <Show
-                when={decay() !== null && !isDemo()}
-                fallback={
-                  <p>
-                    {isDemo()
-                      ? "Measure your room to hear how long sound hangs in the air at your seat."
-                      : "The recording could not tell us how quickly the sound faded. Try the test again and keep the room quiet until it finishes."}
-                  </p>
-                }
-              >
-                <strong>
-                  {decay()?.toFixed(2)} seconds · estimated fade time
-                </strong>
-                <p>
-                  Imagine a clap in an empty hallway. This estimates how long
-                  the lingering sound takes to grow much quieter at your seat (a
-                  60 dB drop). If it lasts a long time, one word can run into
-                  the next.
-                </p>
-              </Show>
-            </section>
-            <h2 class="filterTitle">Notes the app turns down</h2>
-            <For
-              each={bands()}
-              fallback={<p>No low notes stood out enough to turn down.</p>}
-            >
-              {(b) => (
-                <div class="band">
-                  <strong>{b.frequency} Hz</strong>
-                  <span>Q {b.q}</span>
-                  <b>{b.gain} dB</b>
                 </div>
+                <Status kind="mic" />
+              </div>
+            </li>
+            <li classList={{ done: heard() }}>
+              <span class="mark">{heard() ? <Check size={14} aria-label="Checked" /> : 2}</span>
+              <div>
+                <h2 class="checkTitle" id="speaker-title">Speakers</h2>
+                <p class="hint">
+                  {canChooseOutput
+                    ? "Set a low volume, play the tone and confirm you heard it."
+                    : "Choose speakers in your device's sound settings. Set a low volume, play the tone and confirm you heard it."}
+                </p>
+                <div class="inputRow">
+                  <Show when={canChooseOutput}>
+                    <select
+                      aria-labelledby="speaker-title"
+                      disabled={!!busy()}
+                      onChange={(e) => {
+                        setOutput(e.currentTarget.value);
+                        setTone(false);
+                        setHeard(false);
+                        setError("");
+                        unlock(0);
+                      }}
+                    >
+                      <option value="" selected={!output()}>System default speakers</option>
+                      <Show when={output() && !devices().some((d) => d.deviceId === output())}>
+                        <option value={output()} selected disabled>Selected speaker unavailable</option>
+                      </Show>
+                      <For each={devices().filter((d) => d.kind === "audiooutput" && d.deviceId && d.deviceId !== "default")}>
+                        {(d, i) => <option value={d.deviceId} selected={output() === d.deviceId}>{d.label || "Speaker " + (i() + 1)}</option>}
+                      </For>
+                    </select>
+                  </Show>
+                  <Show
+                    when={tone() && !heard()}
+                    fallback={
+                      <button class={name() && !tone() ? "primary" : "secondary"} disabled={!!busy()} onClick={() => void run("tone")}>
+                        <Play size={16} />
+                        {tone() ? "Replay tone" : "Play test tone"}
+                      </button>
+                    }
+                  >
+                    <button class="secondary" disabled={!!busy()} onClick={() => void run("tone")}>
+                      <Play size={16} />Replay
+                    </button>
+                    <button class="primary" disabled={!!busy()} onClick={() => setHeard(true)}>
+                      <Check size={16} />I heard it
+                    </button>
+                  </Show>
+                </div>
+                <Status kind="tone" />
+              </div>
+            </li>
+          </ol>
+          <Meter />
+        </Show>
+        <Show when={step() === 0 && isDemo()}>
+          <section class="demoPlate" aria-label="Demo session overview">
+            <div class="demoPlateHead">
+              <span class="demoTag"><FlaskConical size={14} /> Example session</span>
+              <span class="num demoSpec">40 Hz – 10.2 kHz · 81 bands</span>
+            </div>
+            <p class="demoPlateNote">
+              Hardware checks are bypassed in demo mode. Continue to inspect a typical small-room bass resonance and audition live parametric EQ cuts on music.
+            </p>
+          </section>
+        </Show>
+        <Show when={step() === 1 && isDemo()}>
+          <section class="demoPlate" aria-label="Example room response preview">
+            <div class="demoPlateHead">
+              <span class="demoTag"><FlaskConical size={14} /> Example room capture</span>
+              <span class="num demoSpec">40 Hz – 10.2 kHz · 81 bands</span>
+            </div>
+            <svg class="demoWave" viewBox="0 0 680 72" width="100%" height="72" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="14" x2="666" y1="36" y2="36" class="demoZero" />
+              <path d={demoSilhouette} class="demoTrace" />
+            </svg>
+            <p class="demoPlateNote">
+              Narrow room modes at <span class="num">46</span>, <span class="num">92</span>, <span class="num">178</span> and <span class="num">320 Hz</span>, plus a cancellation dip at <span class="num">131 Hz</span> that no EQ can fill.
+            </p>
+          </section>
+        </Show>
+        <Show when={step() === 1 && !isDemo()}>
+          <fieldset class="probes" disabled={!!busy()}>
+            <legend>Test sound</legend>
+            <For each={Object.entries(probes) as [Probe, (typeof probes)[Probe]][]}>
+              {([id, probe]) => (
+                <label class="probe">
+                  <input type="radio" name="test-sound" value={id} checked={method() === id} onChange={() => setMethod(id)} />
+                  <span class="probeHead">
+                    <strong>{probe.name}</strong>
+                    <ProbeGlyph kind={id} />
+                  </span>
+                  <small>{probeLines[id]}</small>
+                </label>
               )}
             </For>
-            </details>
+          </fieldset>
+          <p class="hint">Start at low volume. The test takes four seconds; stay quiet until it ends.</p>
+          <Show when={saved()}>
+            <p class="hint">Last measured {saved()?.date}.</p>
           </Show>
-          <Show when={step() === 3}>
-            <section class="playbackDock" aria-label="Playback controls">
-              <strong class="playingTitle">
-                {track()?.title || fileName()}
-              </strong>
-              <audio
-                ref={audio}
-                hidden={!url()}
-                src={url() || undefined}
-                controls
-                preload="metadata"
-                onError={() => {
-                  if (url())
-                    setError(
-                      "This file could not be played. Try a WAV or MP3 file.",
-                    );
-                }}
-                onPlay={async () => {
-                  try {
-                    playback ??= player(audio, bands(), output());
-                    await playback.resume();
-                    playback.apply(applied());
-                  } catch (e) {
-                    audio.pause();
-                    setError(
-                      e instanceof Error ? e.message : "Audio playback could not start.",
-                    );
-                  }
-                }}
-              />
-              <div class="ab">
-                <For each={["A · Original", "B · Corrected"]}>
-                  {(s, i) => (
-                    <button
-                      disabled={!url()}
-                      aria-pressed={applied() === !!i()}
-                      onClick={() => apply(!!i())}
-                    >
-                      {s}
-                    </button>
-                  )}
-                </For>
-              </div>
-            </section>
-            <Show when={track()}>
-              {(t) => <p class="listenCue">{t().cue}</p>}
-            </Show>
-            <section class="advice">
-              <h2>Recommended for this correction</h2>
-              <Show when={picks().length} fallback={<p>Your current settings make no cuts. Choose any track below.</p>}>
-                <p>These tracks emphasize the notes your correction turns down.</p>
-                <div class="trackOptions">
-                  <For each={picks()}>{({ track: pick, hz }, i) => (
-                    <button class="secondary pick" aria-pressed={track()?.file === pick.file}
-                      onClick={() => { if (track()?.file !== pick.file) selectTrack(pick.file); }}>
-                      <strong>{i() + 1}. {pick.title}</strong>
-                      <small>{hz < 160 ? "Deep beats" : hz < 500 ? "Low notes" : "Middle notes"} around {hz} Hz</small>
-                    </button>
-                  )}</For>
-                </div>
-              </Show>
-            </section>
-            <details class="settingsGroup libraryGroup">
-              <summary>Browse all tracks <span>{tracks.length} tracks by genre</span></summary>
-            <fieldset class="trackLibrary">
-              <legend>Choose a track</legend>
-              <For each={genres}>
-                {(genre) => (
-                  <div class="trackGroup" role="group" aria-label={genre}>
-                    <h3>{genre}</h3>
-                    <div class="trackOptions">
-                      <For each={tracks.filter((t) => t.genre === genre)}>
-                        {(t) => (
-                          <label class="targetOption">
-                            <input
-                              type="radio"
-                              name="music"
-                              value={t.file}
-                              checked={track()?.file === t.file}
-                              onChange={() => selectTrack(t.file)}
-                            />
-                            <span>{t.title}</span>
-                          </label>
+          <Show when={errorAt() === "sweep" && error()}>
+            <p class="inlineError" role="alert">{error()}</p>
+          </Show>
+          <Meter />
+        </Show>
+        <Show when={step() < 2}>
+          <StepActions />
+        </Show>
+        <Show when={step() === 2}>
+          <div class="session">
+            <div class="sessionIntro">
+              <h1 tabindex="-1">{titles[2]}</h1>
+              <p class="meta">
+                <Show when={isDemo()} fallback={source()}>
+                  <span class="badge"><FlaskConical size={13} /> Example room</span>
+                </Show>
+                <Show when={correlation() !== null}>
+                  <span title="How closely the recording matched the test sound, from 0 to 1. Higher is better.">
+                    Test match <b class="num">{correlation()?.toFixed(2)}</b>
+                  </span>
+                </Show>
+                <Show when={decay() !== null}>
+                  <span title="How long sound takes to fade by 60 dB at your seat. Long times make words run together.">
+                    Sound lingers <b class="num">{decay()?.toFixed(2)} s</b>
+                  </span>
+                </Show>
+              </p>
+            </div>
+            <div class="remeasure">
+              <p class="remeasureDesc">
+                {isDemo()
+                  ? "Exits the example room and starts at Setup to check your mic and speakers before measuring."
+                  : "Returns to Measure to record a new baseline without cuts. Your current curve, target and settings stay until a new measurement finishes."}
+              </p>
+              <button class="measureAction" onClick={measureRoom}>
+                <Radio size={16} />
+                {isDemo() ? "Measure my room" : "Measure again"}
+              </button>
+            </div>
+          </div>
+          <div class="bench">
+            <div class="mainColumn">
+              <section class="scope" aria-label="Listen and compare">
+                <div class="player">
+                  <button
+                    class="play"
+                    style={{ "--progress": (duration() ? (time() / duration()) * 100 : 0) + "%" }}
+                    classList={{ active: playing() }}
+                    aria-label={playing() ? "Pause" : "Play"}
+                    aria-keyshortcuts="Space"
+                    disabled={!url()}
+                    onClick={togglePlay}
+                  >
+                    <span class="playFace">{playing() ? <Pause size={18} /> : <Play size={18} />}</span>
+                  </button>
+                  <div class="trackPick">
+                    <select aria-label="Track" aria-keyshortcuts="F Shift+F" onChange={(e) => selectTrack(e.currentTarget.value)}>
+                      <Show when={fileName() && !track()}>
+                        <option value="" selected>{fileName()}</option>
+                      </Show>
+                      <Show when={picks().length}>
+                        <optgroup label="Best for hearing your cuts">
+                          <For each={picks()}>
+                            {({ track: pick, hz }) => (
+                              <option value={pick.file} selected={track()?.file === pick.file}>
+                                {pick.title} · {hz < 160 ? "deep beats" : hz < 500 ? "low notes" : "middle notes"}
+                              </option>
+                            )}
+                          </For>
+                        </optgroup>
+                      </Show>
+                      <For each={genres}>
+                        {(genre) => (
+                          <optgroup label={genre}>
+                            <For each={tracks.filter((t) => t.genre === genre && !picks().some((p) => p.track.file === t.file))}>
+                              {(t) => <option value={t.file} selected={track()?.file === t.file}>{t.title}</option>}
+                            </For>
+                          </optgroup>
                         )}
                       </For>
-                    </div>
+                    </select>
                   </div>
-                )}
-              </For>
-            </fieldset>
-            </details>
-            <Show when={track()}>
-              {(t) => (
-                <p class="musicCredit">
-                  <a
-                    href={
-                      "https://incompetech.com/music/royalty-free/index.html?isrc=" +
-                      t().isrc
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {t().title}
-                  </a>{" "}
-                  by Kevin MacLeod ·{" "}
-                  {t().file.endsWith(".m4a")
-                    ? "45-second excerpt with short fades · "
-                    : ""}
-                  <a
-                    href="https://creativecommons.org/licenses/by/4.0/"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    CC BY 4.0
-                  </a>
+                  <label class="tertiary fileButton" title="Play a file from this device">
+                    <FileAudio size={16} /> <span class="fileLabel">Your file</span>
+                    <input type="file" accept="audio/*" onChange={(e) => loadFile(e.currentTarget.files?.[0])} />
+                  </label>
+                  <div class="scrubRow">
+                    <span class="time num">{clock(time())}</span>
+                    <input
+                      class="scrub"
+                      type="range"
+                      min="0"
+                      max={duration() || 1}
+                      step="0.1"
+                      value={time()}
+                      disabled={!duration()}
+                      style={{ "--progress": (duration() ? (time() / duration()) * 100 : 0) + "%" }}
+                      aria-label="Playback position"
+                      aria-valuetext={clock(time()) + " of " + clock(duration())}
+                      onInput={(e) => audio && (audio.currentTime = Number(e.currentTarget.value))}
+                    />
+                    <span class="time num">{clock(duration())}</span>
+                  </div>
+                  <div class="ab" classList={{ on: applied() }} role="group" aria-label="Compare original and corrected sound">
+                    <button aria-pressed={!applied()} aria-keyshortcuts="A D" disabled={!url()} onClick={() => apply(false)}>
+                      <i class="abDot before" aria-hidden="true" /> Original <kbd aria-hidden="true">A</kbd>
+                    </button>
+                    <button aria-pressed={applied()} aria-keyshortcuts="S D" disabled={!url() || !filters().length} onClick={() => apply(true)}>
+                      <i class="abDot after" aria-hidden="true" /> Corrected <kbd aria-hidden="true">S</kbd>
+                    </button>
+                  </div>
+                  <audio
+                    ref={audio}
+                    src={url() || undefined}
+                    preload="metadata"
+                    onLoadedMetadata={() => {
+                      setDuration(audio!.duration || 0);
+                      if (resume.url === url() && resume.time) audio!.currentTime = resume.time;
+                      resume.time = 0;
+                    }}
+                    onTimeUpdate={() => setTime(audio!.currentTime)}
+                    onEmptied={() => {
+                      setTime(0);
+                      setDuration(0);
+                      setPlaying(false);
+                    }}
+                    onPause={() => setPlaying(false)}
+                    onError={() => {
+                      if (url()) setError("This file could not be played. Try a WAV or MP3 file.");
+                    }}
+                    onPlay={async () => {
+                      setPlaying(true);
+                      try {
+                        playback ??= player(audio!, output());
+                        await playback.resume();
+                        playback.set(filters(), applied());
+                      } catch (e) {
+                        audio!.pause();
+                        setError(e instanceof Error ? e.message : "Audio playback could not start.");
+                      }
+                    }}
+                  />
+                </div>
+                <p class="cue">
+                  {!filters().length
+                    ? "No cuts with these settings, so Original and Corrected sound the same."
+                    : track()?.cue ?? "Switch between Original and Corrected during the same passage."}
+                  <small class="credit">
+                      <Show when={track()}>
+                        {(t) => (
+                          <>
+                            {"Music by "}
+                            <a href={"https://incompetech.com/music/royalty-free/index.html?isrc=" + t().isrc} target="_blank" rel="noreferrer">Kevin MacLeod</a>
+                            {" · "}
+                            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+                          </>
+                        )}
+                      </Show>
+                  </small>
                 </p>
-              )}
-            </Show>
-            <label class="localTrack">
-              <FileAudio />
-              <strong>{fileName() || "Choose a music file"}</strong>
-
-              <input
-                type="file"
-                accept="audio/*"
-                aria-label="Choose a music file"
-                onChange={(e) => loadFile(e.currentTarget.files?.[0])}
-              />
-            </label>
-          </Show>
-          <Show when={error()}>
-            <div role="alert" class="error">
-              {error()}
+                <Curve
+                  levels={levels()}
+                  target={target()}
+                  checked={checkedLevels()}
+                  estimated={estimated()}
+                  bands={bands()}
+                  applied={applied()}
+                  activeBand={activeBand()}
+                  onBandHover={setActiveBand}
+                  spectrum={spectrum()}
+                />
+              </section>
+              <section class="eq" aria-labelledby="eq-title">
+                <div class="eqHead">
+                  <div>
+                    <h2 id="eq-title">
+                      Your EQ settings
+                    </h2>
+                    <p class="hint">
+                      {bands().length
+                        ? "The same room fix, two ways. Use the one your player has. Largest cut: " + gain(deepest().gain) + " at " + deepest().frequency + " Hz."
+                        : "With these settings your room is already close to the target."}
+                    </p>
+                  </div>
+                  <div class="eqActions">
+                    <Show when={notice()}>
+                      <small role="status">{notice()}</small>
+                    </Show>
+                    <Show when={filters().length}>
+                      <button class="secondary" onClick={copyCuts}>
+                        <Copy size={16} /> Copy
+                      </button>
+                    </Show>
+                    <button class="primary" data-main aria-keyshortcuts="G Control+Enter Meta+Enter" onClick={exportFile}>
+                      <Download size={16} /> Export profile <kbd class="onAccent" aria-hidden="true">G</kbd>
+                    </button>
+                  </div>
+                </div>
+                <div class="setup">
+                  <h3 class="setupTitle"><span class="setupNum num">1</span> Stereo, car or phone · graphic EQ</h3>
+                    <GraphicEq
+                      trims={trims()}
+                      rec={recFaders()}
+                      applied={applied()}
+                      onTrim={(i, db) => setTrims(trims().map((t, j) => (j === i ? db : t)))}
+                      onReset={() => setTrims(eqBands.map(() => 0))}
+                    />
+                </div>
+                <div class="setup">
+                  <h3 class="setupTitle"><span class="setupNum num">2</span> EQ app or plugin · parametric EQ</h3>
+                  <p class="hint">For Equalizer APO, Wavelet, AutoEQ-style apps or a DSP. Export saves a file they can load.</p>
+                <Show when={bands().length}>
+                  <CutCurve bands={bands()} trims={trimBands()} activeBand={activeBand()} onBandHover={setActiveBand} />
+                  <table class="cutTable">
+                    <thead>
+                      <tr>
+                        <th scope="col">Cut</th>
+                        <th scope="col">Frequency</th>
+                        <th scope="col">Gain</th>
+                        <th scope="col">Q</th>
+                        <th scope="col" class="barCol">Depth</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <For each={bands()}>
+                        {(b, i) => (
+                          <tr
+                            classList={{ active: activeBand() === i() }}
+                            onPointerEnter={() => setActiveBand(i())}
+                            onPointerLeave={() => setActiveBand(null)}
+                            onFocusIn={() => setActiveBand(i())}
+                            onFocusOut={() => setActiveBand(null)}
+                          >
+                            <td><span class="bandBadge num">{i() + 1}</span></td>
+                            <td class="num">{b.frequency}<span class="unit">Hz</span></td>
+                            <td class="num cutGain">{gain(b.gain).replace(" dB", "")}<span class="unit">dB</span></td>
+                            <td class="num">{b.q}</td>
+                            <td class="barCol" aria-hidden="true">
+                              <span class="cutBar">
+                                <i style={{ width: Math.min(100, (Math.abs(b.gain) / Math.max(settings().maxCut, 1)) * 100) + "%" }} />
+                              </span>
+                            </td>
+                          </tr>
+                        )}
+                      </For>
+                    </tbody>
+                  </table>
+                </Show>
+                <Show when={trimBands().length}>
+                  <p class="toneLine">
+                    <strong>Trims</strong>{" "}
+                    {trimBands().map((b) => gain(b.gain) + " at " + (b.frequency >= 1000 ? b.frequency / 1000 + "k" : b.frequency) + " Hz").join(" · ")}
+                    <span class="hint"> · your slider changes, included in Copy and Export</span>
+                  </p>
+                </Show>
+                </div>
+                <Show when={!isDemo() && bands().length}>
+                  <div class="seat">
+                    <div class="seatCopy">
+                      <div class="seatTitle">
+                        <strong>Seat check</strong>
+                        <span class="seatTag">With cuts on · Plays immediately</span>
+                      </div>
+                      <p>
+                        {staleCheck()
+                          ? "Settings changed since your last seat check. Run it again to verify the updated cuts right away."
+                          : checkedLevels()
+                            ? "Measured with these cuts active. The green line confirms your room without replacing your baseline."
+                            : "Plays the 4-second test right now through these cuts to confirm them at your seat. Keeps your baseline and overlays the green measured line."}
+                      </p>
+                    </div>
+                    <button class="secondary" disabled={!!busy()} onClick={() => void run("verify")}>
+                      <Radio size={16} />
+                      {checkedLevels() || staleCheck() ? "Check again" : "Run seat check"}
+                    </button>
+                    <Status kind="verify" />
+                  </div>
+                </Show>
+              </section>
             </div>
-          </Show>
-          <Show when={step() !== 2 && step() !== 4}><StepActions /></Show>
-          <footer>
-            <LockKeyhole size={14} /> Audio stays on this device.
-          </footer>
-        </article>
+            <aside class="controls" aria-label="Correction settings">
+              <section class="side" aria-labelledby="side-target">
+                <header class="sideHead">
+                  <h2 id="side-target">Target</h2>
+                  <span class="sideValue">Pick by the music you play</span>
+                </header>
+                <fieldset class="sideList" disabled={!!busy()}>
+                  <legend class="visuallyHidden">Target</legend>
+                  <For each={plainTargets}>{(t, i) => TargetChoice(t, i() + 1)}</For>
+                </fieldset>
+                <details class="sideMore" open={curveTargets.some((t) => t.id === settings().target)}>
+                  <summary>Published curves <span class="count">{curveTargets.length}</span></summary>
+                  <fieldset class="sideList" disabled={!!busy()}>
+                    <legend class="visuallyHidden">Published curves</legend>
+                    <For each={curveTargets}>{(t) => TargetChoice(t)}</For>
+                  </fieldset>
+                  <Show when={targets.find((t) => t.id === settings().target && "source" in t)} keyed>
+                    {(preset) =>
+                      "source" in preset && (
+                        <a class="hint sideLink" href={preset.source} target="_blank" rel="noreferrer">Curve data source</a>
+                      )
+                    }
+                  </Show>
+                </details>
+              </section>
+              <section class="side" aria-labelledby="side-style">
+                <header class="sideHead">
+                  <h2 id="side-style">Correction style</h2>
+                  <span class="sideValue">How cuts are chosen</span>
+                </header>
+                <fieldset class="sideList" disabled={!!busy()}>
+                  <legend class="visuallyHidden">How Roomform chooses the cuts</legend>
+                  <For each={algorithms}>
+                    {(a, i) => (
+                      <Choice
+                        group="algorithm"
+                        value={a.id}
+                        checked={settings().algorithm === a.id}
+                        onPick={() => setSettings({ ...settings(), algorithm: a.id })}
+                        title={a.name}
+                        detail={a.use}
+                        technical={a.technical}
+                        meta={(() => {
+                          const r = styleResults()[i()];
+                          return r.length ? r.length + (r.length === 1 ? " cut · " : " cuts · ") + gain(Math.min(...r.map((b) => b.gain))) : "No cuts";
+                        })()}
+                      />
+                    )}
+                  </For>
+                </fieldset>
+                <details class="sideMore">
+                  <summary>
+                    Limits{" "}
+                    <span class="count">
+                      ±{settings().flatness} dB · {settings().maxHz >= 1000 ? settings().maxHz / 1000 + "k" : settings().maxHz} Hz ·{" "}
+                      {settings().maxBoost ? "+" + settings().maxBoost + " boost" : "cuts only"}
+                    </span>
+                  </summary>
+                  <fieldset class="limits" disabled={!!busy()}>
+                    <legend class="visuallyHidden">Limits</legend>
+                    {(() => {
+                      const field = <K extends "flatness" | "maxHz" | "maxCut" | "maxBoost" | "q" | "maxBands">(
+                        key: K,
+                        label: string,
+                        options: number[],
+                        text: (n: number) => string,
+                      ) => (
+                        <label>
+                          {label}
+                          <select value={settings()[key]} onChange={(e) => setSettings({ ...settings(), [key]: Number(e.currentTarget.value) })}>
+                            <For each={options}>{(n) => <option value={n} selected={settings()[key] === n}>{text(n)}</option>}</For>
+                          </select>
+                        </label>
+                      );
+                      return (
+                        <>
+                          {field("flatness", "Flatness, dB", [1, 1.5, 2, 3], (n) => "±" + n)}
+                          {field("maxHz", "Up to, Hz", [160, 250, 500, 1000, 2000, 4000], (n) => (n >= 1000 ? n / 1000 + "k" : String(n)))}
+                          {field("maxBands", "Bands", [3, 5, 8, 10], (n) => String(n))}
+                          {field("maxCut", "Deepest, dB", [3, 4, 6, 8, 10, 12], (n) => "−" + n)}
+                          {field("maxBoost", "Boost, dB", [0, 1, 2, 3], (n) => (n ? "+" + n : "None"))}
+                          {field("q", "Width (Q)", [0, 0.7, 1, 1.4, 2, 3, 4, 6], (n) => (n ? String(n) : "Auto"))}
+                        </>
+                      );
+                    })()}
+                  </fieldset>
+                  <p class="hint">
+                    Flatness and Bands steer Auto match. Boosts only fill wide, shallow dips below 300 Hz, never a narrow null. Above
+                    about 500 Hz one microphone spot is a poor guide, so keep “Up to” low unless you measured several spots.
+                  </p>
+                </details>
+              </section>
+            </aside>
+          </div>
+        </Show>
+        <Show when={error() && !errorAt()}>
+          <div role="alert" class="error">{error()}</div>
+        </Show>
+        <footer>
+          <LockKeyhole size={14} /> Audio stays on this device.
+          <button class="tertiary small keysHint" onClick={() => help.showModal()}>
+            Keyboard shortcuts <kbd>?</kbd>
+          </button>
+        </footer>
       </main>
       <dialog ref={help} aria-labelledby="guide-title">
-        <h2 id="guide-title">Studio guide</h2>
+        <h2 id="guide-title">Guide</h2>
         <p>
-          Use your speakers and place your microphone where you listen. Speak
-          briefly during the input check. Start at low volume and confirm you
-          can hear the test tone before continuing.
+          Place the microphone where you listen and start at low volume. The test measures your speakers, room and
+          microphone together. Demo mode shows the same steps with an example room.
         </p>
-        <p>
-          The test measures your speakers, room, and microphone together. Demo
-          mode lets you explore the same steps with example data.
-        </p>
-        <button class="primary" onClick={() => help.close()}>
-          Close guide
-        </button>
+        <h3>Keyboard</h3>
+        <p class="hint">Every shortcut sits under the left hand, so the right can stay on the mouse.</p>
+        <dl class="shortcuts">
+          <div><dt><kbd>G</kbd></dt><dd>Main action: continue, measure or export</dd></div>
+          <div><dt><kbd>⇧</kbd> <kbd>Q</kbd> <kbd>E</kbd></dt><dd>Previous or next step</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Stop a running check</dd></div>
+          <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
+          <div><dt><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Original, corrected, flip between them</dd></div>
+          <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Back or forward 5 seconds</dd></div>
+          <div><dt><kbd>F</kbd> <kbd>⇧</kbd> <kbd>F</kbd></dt><dd>Next or previous track</dd></div>
+          <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Choose a target</dd></div>
+          <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Previous or next sound range on the chart</dd></div>
+          <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Read values when the chart has focus</dd></div>
+        </dl>
+        <button class="primary" onClick={() => help.close()}>Close</button>
       </dialog>
     </>
   );

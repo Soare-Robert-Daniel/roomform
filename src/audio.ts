@@ -1,15 +1,26 @@
 import { Data, Effect } from "effect";
 import { makeProbe, type Probe } from "./probe";
-import type { Band } from "./profile";
+import { freq, type Band } from "./profile";
 
 class AudioFailure extends Data.TaggedError("AudioFailure")<{
   message: string;
 }> {}
+// Browser media errors carry a name; turn it into what the listener can do next.
+const advice: Record<string, string> = {
+  NotAllowedError: "Microphone access is blocked. Allow it from the icon in your browser's address bar, then try again.",
+  NotFoundError: "No microphone was found. Connect one or choose another input, then try again.",
+  OverconstrainedError: "That microphone is no longer available. Choose another input, then try again.",
+  NotReadableError: "Another app is using the microphone. Close it, then try again.",
+};
 const attempt = <T>(run: () => Promise<T>) =>
   Effect.tryPromise({
     try: run,
     catch: (e) =>
-      new AudioFailure({ message: e instanceof Error ? e.message : String(e) }),
+      new AudioFailure({
+        message:
+          (e instanceof Error && advice[e.name]) ||
+          (e instanceof Error ? e.message : String(e)),
+      }),
   });
 export const canChooseOutput =
   typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype;
@@ -148,6 +159,7 @@ export function capture(
             decaySeconds: null,
             correlation: null,
             levels: [],
+            detail: null,
           };
         }
         stream.getTracks().forEach((t) => t.stop());
@@ -165,6 +177,7 @@ export function capture(
           () =>
             new Promise<{
               levels: number[];
+              detail: number[];
               correlation: number;
               decaySeconds: number | null;
             }>((resolve, reject) => {
@@ -225,22 +238,56 @@ function connectFilters(ctx: AudioContext, src: AudioNode, destination: AudioNod
   return filters;
 }
 
-export function player(el: HTMLAudioElement, bands: Band[], output: string) {
+// Seventeen peaking slots (up to 10 auto bands + 7 fader trims), retuned in place so a
+// target or fader change is heard without restarting playback.
+export function player(el: HTMLAudioElement, output: string) {
   const ctx = new AudioContext(),
     src = ctx.createMediaElementSource(el),
-    gain = ctx.createGain();
-  const filters = connectFilters(ctx, src, gain, bands, false);
+    gain = ctx.createGain(),
+    analyser = ctx.createAnalyser();
+  analyser.fftSize = 4096;
+  analyser.smoothingTimeConstant = 0.82;
+  const filters = connectFilters(ctx, src, gain, Array.from({ length: 17 }, () => ({ frequency: 1000, gain: 0, q: 1 })), false);
   gain.gain.value = 0.35;
+  gain.connect(analyser);
+  const fft = new Float32Array(analyser.frequencyBinCount);
+  const time = new Float32Array(256);
+  let connected = false;
   return {
     resume: async () => {
       await ctx.resume();
       await routeOutput(ctx, output);
-      gain.connect(ctx.destination);
+      if (!connected) {
+        analyser.connect(ctx.destination);
+        connected = true;
+      }
     },
-    apply: (on: boolean) =>
-      filters.forEach((f, i) =>
-        f.gain.setTargetAtTime(on ? bands[i].gain : 0, ctx.currentTime, 0.025),
-      ),
+    set: (bands: Band[], on: boolean) =>
+      filters.forEach((f, i) => {
+        const b = bands[i];
+        if (b) {
+          f.frequency.value = b.frequency;
+          f.Q.value = b.q;
+        }
+        f.gain.setTargetAtTime(on && b ? b.gain : 0, ctx.currentTime, 0.025);
+      }),
+    spectrum: (out: number[]) => {
+      analyser.getFloatFrequencyData(fft);
+      analyser.getFloatTimeDomainData(time);
+      const binHz = ctx.sampleRate / analyser.fftSize;
+      for (let i = 0; i < 81; i++) {
+        const f = freq(i);
+        const lo = Math.max(1, Math.floor((f * 0.94) / binHz));
+        const hi = Math.min(fft.length - 1, Math.max(lo, Math.ceil((f * 1.06) / binHz)));
+        let peak = -120;
+        for (let k = lo; k <= hi; k++) if (fft[k] > peak) peak = fft[k];
+        out[i] = Math.max(0, Math.min(1, (peak + 88) / 68));
+      }
+      let rms = 0;
+      for (let i = 0; i < time.length; i++) rms += time[i] * time[i];
+      rms = Math.sqrt(rms / time.length);
+      return Math.max(0, Math.min(1, (20 * Math.log10(Math.max(rms, 1e-4)) + 54) / 48));
+    },
     close: () => ctx.close(),
   };
 }

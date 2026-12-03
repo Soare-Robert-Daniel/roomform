@@ -20,7 +20,6 @@ interface ModelContext {
 interface Studio {
   state(): object;
   openDemo(): void;
-  openListen(): void;
   chooseTarget(id: TargetId): void;
   chooseTrack(file: string): void;
   compare(corrected: boolean): void;
@@ -103,33 +102,27 @@ export function registerStudioTools(studio: Studio) {
   );
   add(
     "open_demo",
-    "From setup, open Optimize with labeled example data. Requires an idle session without an active response.",
+    "From Setup, open Tune & listen with labeled example data. Requires an idle session without an active response.",
     false,
     studio.openDemo,
   );
   add(
     "choose_target",
-    "In Optimize, choose a listening target and recalculate the correction.",
+    "In Tune & listen, choose a listening target and recalculate the correction.",
     false,
     (value) => studio.chooseTarget(targets.find((t) => t.id === value)!.id),
     { key: "target", values: targets.map((t) => t.id) },
   );
   add(
-    "open_listen",
-    "From Optimize, open Compare playback with the current filters.",
-    false,
-    studio.openListen,
-  );
-  add(
     "select_track",
-    "In Listen, select a bundled track. Selecting a different track pauses playback.",
+    "In Tune & listen, select a bundled track. Selecting a different track pauses playback.",
     false,
     studio.chooseTrack,
     { key: "id", values: tracks.map((t) => t.file) },
   );
   add(
     "compare",
-    "In Listen, switch original or corrected sound at the current playback position.",
+    "In Tune & listen, switch original or corrected sound at the current playback position.",
     false,
     (value) => studio.compare(value === "corrected"),
     { key: "mode", values: ["original", "corrected"] },
