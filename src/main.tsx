@@ -281,15 +281,23 @@ function App() {
       }
     }
   }
+  function openMeasurement() {
+    navigate(1);
+    setDemo(false);
+    setReused(false);
+    setLevels([]);
+    setCorrelation(null);
+    setDecay(null);
+    unlock(1);
+  }
   function advance() {
-    if (step() === 0) setSkippedSetup(false);
-    if (step() === 1) {
-      if (isDemo()) {
-        setLevels([...demo]);
-
-        next();
-      } else void run("sweep");
-    } else next();
+    if(step()===1){
+      openMeasurement();
+      void run("sweep");
+    } else {
+      if(step()===0)setSkippedSetup(false);
+      next();
+    }
   }
   function loadFile(file?: File) {
     if (!file) return;
@@ -541,12 +549,10 @@ function App() {
               <Radio />
               <div>
                 <strong>
-                  {isDemo() ? "Example sweep" : "Logarithmic sweep"}
+                  Room sound test
                 </strong>
                 <small>
-                  {isDemo()
-                    ? "Load an illustrative room response. No sound will play."
-                    : "4-second sweep, followed by a quiet pause to measure how sound fades."}
+                  Turn your speakers down. A tone slides from low to high for four seconds. Stay quiet for a moment afterward so the microphone can hear the sound fade.
                 </small>
               </div>
             </div>
@@ -802,7 +808,7 @@ function App() {
                   {
                     [
                       "Continue to measure",
-                      isDemo() ? "Load example response" : "Start sweep",
+                      "Measure my room",
                       "Listen to correction",
                       "View results",
                       "Export room profile",
@@ -825,6 +831,12 @@ function App() {
               <button class="skipAction" onClick={skipStep}>
                 Skip setup checks
               </button>
+            </Show>
+            <Show when={step()>=2 && (isDemo() || reused())}>
+              <button class="secondary" onClick={openMeasurement}>Measure my room</button>
+            </Show>
+            <Show when={step()===1 && isDemo() && !busy()}>
+              <button class="skipAction" onClick={skipStep}>Load example response</button>
             </Show>
             <Show when={step() === 1 && !busy() && !isDemo()}>
               <button class="skipAction" onClick={skipStep}>
