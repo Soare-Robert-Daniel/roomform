@@ -10,6 +10,18 @@ const attempt = <T>(run: () => Promise<T>) =>
     catch: (e) =>
       new AudioFailure({ message: e instanceof Error ? e.message : String(e) }),
   });
+export const canChooseOutput =
+  typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype;
+
+async function routeOutput(ctx: AudioContext, id: string) {
+  if (!id) return;
+  try {
+    await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(id);
+  } catch {
+    throw Error("Could not use that speaker. Reconnect it or choose another output in Connect.");
+  }
+}
+
 const context = Effect.acquireRelease(
   Effect.sync(() => new AudioContext()),
   (ctx) => Effect.promise(() => ctx.close()),
@@ -42,6 +54,7 @@ const microphone = (id: string, signal: AbortSignal) =>
 export function capture(
   id: string,
   measure: boolean,
+  output: string,
   signal: AbortSignal,
   level: (db: number) => void,
   status: (text: string) => void,
@@ -51,6 +64,7 @@ export function capture(
       Effect.gen(function* () {
         const ctx = yield* context;
         yield* attempt(() => ctx.resume());
+        if (measure) yield* attempt(() => routeOutput(ctx, output));
         const stream = yield* microphone(id, signal);
         yield* attempt(() =>
           ctx.audioWorklet.addModule(import.meta.env.BASE_URL + "capture.js"),
@@ -180,30 +194,32 @@ export function capture(
   );
 }
 
-export function testTone(signal: AbortSignal) {
+export function testTone(signal: AbortSignal, output: string) {
   return Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const ctx = yield* context;
         yield* attempt(() => ctx.resume());
+        yield* attempt(() => routeOutput(ctx, output));
         const osc = ctx.createOscillator(),
           gain = ctx.createGain(),
           now = ctx.currentTime;
-        osc.frequency.value = 220;
+        osc.frequency.value = 440;
         gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(0.035, now + 0.08);
-        gain.gain.linearRampToValueAtTime(0, now + 0.85);
+        gain.gain.linearRampToValueAtTime(0.07, now + 0.12);
+        gain.gain.setValueAtTime(0.07, now + 2.2);
+        gain.gain.linearRampToValueAtTime(0, now + 2.4);
         osc.connect(gain).connect(ctx.destination);
         osc.start();
-        osc.stop(now + 0.9);
-        yield* Effect.sleep("1 second");
+        osc.stop(now + 2.4);
+        yield* Effect.sleep("2500 millis");
       }),
     ),
     { signal },
   );
 }
 
-export function player(el: HTMLAudioElement, bands: Band[]) {
+export function player(el: HTMLAudioElement, bands: Band[], output: string) {
   const ctx = new AudioContext(),
     src = ctx.createMediaElementSource(el),
     gain = ctx.createGain();
@@ -219,9 +235,13 @@ export function player(el: HTMLAudioElement, bands: Band[]) {
     return f;
   });
   gain.gain.value = 0.35;
-  previous.connect(gain).connect(ctx.destination);
+  previous.connect(gain);
   return {
-    resume: () => ctx.resume(),
+    resume: async () => {
+      await ctx.resume();
+      await routeOutput(ctx, output);
+      gain.connect(ctx.destination);
+    },
     apply: (on: boolean) =>
       filters.forEach((f, i) =>
         f.gain.setTargetAtTime(on ? bands[i].gain : 0, ctx.currentTime, 0.025),

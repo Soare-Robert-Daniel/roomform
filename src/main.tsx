@@ -24,7 +24,7 @@ import {
   Download,
   FileAudio,
 } from "lucide-solid";
-import { capture, testTone, player } from "./audio";
+import { canChooseOutput, capture, testTone, player } from "./audio";
 import {
   demo,
   freq,
@@ -108,6 +108,7 @@ function App() {
     [unlocked, unlock] = createSignal(0),
     [isDemo, setDemo] = createSignal(false);
   const [devices, setDevices] = createSignal<MediaDeviceInfo[]>([]),
+    [output, setOutput] = createSignal(""),
     [device, setDevice] = createSignal(""),
     [name, setName] = createSignal("");
   const [tone, setTone] = createSignal(false),
@@ -153,14 +154,20 @@ function App() {
     help!: HTMLDialogElement,
     audio!: HTMLAudioElement,
     playback: ReturnType<typeof player> | undefined;
-  const refresh = async () =>
-    setDevices(
-      ((await navigator.mediaDevices?.enumerateDevices()) ?? []).filter(
-        (d) => d.kind === "audioinput",
-      ),
-    );
+  const refresh = async () => {
+    const list = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
+    setDevices(list);
+    if (output() && !list.some((item) => item.deviceId === output())) {
+      stop();
+      setTone(false);
+      setHeard(false);
+      setError("Your selected speaker is unavailable. Reconnect it or choose another output in Connect.");
+    }
+  };
+  const refreshDevices = () => void refresh().catch(() => {});
   onMount(() => {
-    void refresh().catch(() => {});
+    refreshDevices();
+    navigator.mediaDevices?.addEventListener("devicechange", refreshDevices);
     window.addEventListener("pagehide", stop);
   });
   function stop() {
@@ -182,6 +189,7 @@ function App() {
   onCleanup(() => {
     stop();
     clearPlayer();
+    navigator.mediaDevices?.removeEventListener("devicechange", refreshDevices);
     window.removeEventListener("pagehide", stop);
   });
   function navigate(i: number) {
@@ -224,12 +232,13 @@ function App() {
     setBusy(kind === "tone" ? "Playing a soft tone…" : "Opening microphone…");
     try {
       if (kind === "tone") {
-        await testTone(active.signal);
+        await testTone(active.signal, output());
         if (!active.signal.aborted) setTone(true);
       } else {
         const result = await capture(
           device(),
           kind === "sweep",
+          output(),
           active.signal,
           setLevel,
           setBusy,
@@ -492,7 +501,7 @@ function App() {
                 </option>
                 <For
                   each={devices().filter(
-                    (d) => d.deviceId && d.deviceId !== "default",
+                    (d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default",
                   )}
                 >
                   {(d, i) => (
@@ -556,6 +565,27 @@ function App() {
                   </span>
                   <h2>Check speaker output</h2>
                 </div>
+                <Show when={canChooseOutput} fallback={
+                  <p class="hint">Choose your speakers in your device’s sound settings.</p>
+                }>
+                  <select aria-label="Speaker output" disabled={!!busy()}
+                    onChange={(e) => {
+                      setOutput(e.currentTarget.value);
+                      setTone(false);
+                      setHeard(false);
+                      setError("");
+                      unlock(0);
+                    }}>
+                    <option value="" selected={!output()}>System default speakers</option>
+                    <Show when={output() && !devices().some(d => d.deviceId === output())}>
+                      <option value={output()} selected disabled>Selected speaker unavailable</option>
+                    </Show>
+                    <For each={devices().filter(d => d.kind === "audiooutput" && d.deviceId && d.deviceId !== "default")}>
+                      {(d, i) => <option value={d.deviceId} selected={output() === d.deviceId}>{d.label || "Speaker " + (i() + 1)}</option>}
+                    </For>
+                  </select>
+                  <p class="hint">Missing a speaker? Run the microphone check to reveal more devices, or choose it in your system sound settings.</p>
+                </Show>
                 <p class="hint">
                   {heard()
                     ? "You confirmed you heard the tone."
@@ -757,13 +787,13 @@ function App() {
                 }}
                 onPlay={async () => {
                   try {
-                    playback ??= player(audio, bands());
+                    playback ??= player(audio, bands(), output());
                     await playback.resume();
                     playback.apply(applied());
-                  } catch {
+                  } catch (e) {
                     audio.pause();
                     setError(
-                      "Audio playback could not start. Try another file.",
+                      e instanceof Error ? e.message : "Audio playback could not start.",
                     );
                   }
                 }}

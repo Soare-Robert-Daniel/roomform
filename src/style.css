@@ -335,6 +335,13 @@ select:disabled {
   gap: 16px;
   justify-content: space-between;
 }
+.speakerRow select {
+  margin-top: 12px;
+  max-width: 32ch;
+}
+.speakerRow > div {
+  min-width: 0;
+}
 .speakerRow button {
   flex: none;
 }
