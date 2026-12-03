@@ -39,6 +39,7 @@ import { Curve } from "./Visual";
 import "./style.css";
 
 import { tracks } from "./tracks";
+import { registerStudioTools } from "./webmcp";
 const genres = [...new Set(tracks.map((track) => track.genre))];
 const trackUrl = (file: string) => import.meta.env.BASE_URL + "music/" + file;
 const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
@@ -330,6 +331,57 @@ function App() {
   }
   const completedChecks = () => Number(Boolean(name())) + Number(heard());
   const ready = () => step() !== 0 || isDemo() || completedChecks() === 2;
+  onMount(() => {
+    function requireStep(index: number) {
+      if (busy() || step() !== index)
+        throw Error(
+          "Open " + steps[index] + " and finish any running check first.",
+        );
+    }
+    const dispose = registerStudioTools({
+      state: () => ({
+        step: steps[step()],
+        busy: Boolean(busy()),
+        response: !levels().length
+          ? "none"
+          : isDemo()
+            ? "example"
+            : reused()
+              ? "saved measurement"
+              : "measurement",
+        settings: settings(),
+        filters: bands(),
+        peakSweepCorrelation: correlation(),
+        decaySeconds: decay(),
+        track: step() === 3 ? (track()?.file ?? "local file") : null,
+        playback: step() === 3 ? (applied() ? "corrected" : "original") : null,
+      }),
+      openDemo: () => {
+        requireStep(0);
+        if (levels().length) throw Error("A response is already loaded.");
+        if (!isDemo()) mode();
+        next();
+        skipStep();
+      },
+      chooseTarget: (target) => {
+        requireStep(2);
+        setSettings({ ...settings(), target });
+      },
+      openListen: () => {
+        requireStep(2);
+        next();
+      },
+      chooseTrack: (file) => {
+        requireStep(3);
+        if (track()?.file !== file) selectTrack(file);
+      },
+      compare: (corrected) => {
+        requireStep(3);
+        apply(corrected);
+      },
+    });
+    onCleanup(dispose);
+  });
   return (
     <>
       <header>
@@ -688,7 +740,9 @@ function App() {
           </Show>
           <Show when={step() === 3}>
             <section class="playbackDock" aria-label="Playback controls">
-              <strong class="playingTitle">{track()?.title || fileName()}</strong>
+              <strong class="playingTitle">
+                {track()?.title || fileName()}
+              </strong>
               <audio
                 ref={audio}
                 hidden={!url()}
@@ -708,7 +762,9 @@ function App() {
                     playback.apply(applied());
                   } catch {
                     audio.pause();
-                    setError("Audio playback could not start. Try another file.");
+                    setError(
+                      "Audio playback could not start. Try another file.",
+                    );
                   }
                 }}
               />

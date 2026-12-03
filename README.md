@@ -34,3 +34,19 @@ Flat is the default. Gentle tilt falls 0.65 dB per octave. The Harman-style pres
 The player includes recordings by Kevin MacLeod, distributed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The library includes seven full tracks and 14 locally bundled 45-second excerpts with short fades. Select a track by genre to see its listening cue and source credit. The B setting applies EQ during playback.
 
 The sweep also includes a quiet tail for a midrange decay estimate at the microphone. Roomform deconvolves the sweep, tapers the response to approximately 250 Hz–4 kHz, and fits the −5 to −25 dB energy decay to estimate a 60 dB decay time. It withholds the estimate when the noise floor, recording length, or fit is insufficient. The saved response and JSON export include the estimate when available. This single-position reading cannot identify a distinct echo.
+
+## WebMCP
+
+Open the studio on localhost or HTTPS in a WebMCP-capable browser. A connected browser assistant can discover seven page tools. For example, ask it to open the demo, choose fuller drums and bass, and select Carefree for comparison. Press Play in the studio to listen.
+
+| Tool | Purpose |
+| --- | --- |
+| `roomform_get_state` | Read the current step, response source, correction settings, filters and playback selection. |
+| `roomform_list_tracks` | Get track IDs, genres and listening cues. |
+| `roomform_open_demo` | Open an example response from idle setup. |
+| `roomform_choose_target` | Select a target while adjusting sound. |
+| `roomform_open_listen` | Move from Optimize to Compare playback. |
+| `roomform_select_track` | Select a bundled track in Listen. |
+| `roomform_compare` | Switch between original and corrected audio in Listen. |
+
+Registration uses the browser's WebMCP API. Microphone capture and sweep playback remain user-operated. The regular interface works in browsers without WebMCP. See [Chrome's WebMCP API documentation](https://developer.chrome.com/docs/ai/webmcp/imperative-api).
