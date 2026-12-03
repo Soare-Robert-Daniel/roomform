@@ -5,15 +5,14 @@ import {
   AudioLines,
   ArrowRight,
   Check,
-  ChevronRight,
+  Sun,
+  Moon,
   CircleHelp,
   FlaskConical,
-  Headphones,
   LockKeyhole,
   Mic,
   Play,
   Radio,
-  SlidersHorizontal,
   Square,
   Volume2,
   Download,
@@ -22,25 +21,55 @@ import {
 } from "lucide-solid";
 import { capture, testTone, player } from "./audio";
 import { demo, freq, optimize, Profile, type Band } from "./profile";
-import { WaveField, Curve } from "./Visual";
+import { Curve } from "./Visual";
 import "./style.css";
 
 const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
 const titles = [
-  "Set up your room.",
-  "Measure your room.",
-  "Shape your correction.",
-  "Hear the difference.",
-  "Your room profile.",
+  "Check your setup",
+  "Measure your room",
+  "Review your EQ",
+  "Compare playback",
+  "Export your profile",
 ];
 const descriptions = [
-  "Speak during the microphone check, then play the tone at a comfortable volume.",
+  "Place your microphone where you listen, at ear height.",
   "Place the microphone at ear height. Keep the room quiet while the sweep plays.",
   "Review gentle cuts for the strongest bass peaks at your listening position.",
   "Play a familiar track and switch the correction on and off as it plays.",
   "Take your response curve and filter settings with you.",
 ];
 function App() {
+  const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+  const [dark, setDark] = createSignal(systemTheme.matches);
+  let customTheme = false;
+  function showTheme(value: boolean) {
+    setDark(value);
+    document.documentElement.dataset.theme = value ? "dark" : "light";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", value ? "#191b1d" : "#f9f8f4");
+  }
+  function toggleTheme() {
+    customTheme = true;
+    showTheme(!dark());
+    try {
+      localStorage.setItem("roomform-theme", dark() ? "dark" : "light");
+    } catch {}
+  }
+  onMount(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("roomform-theme");
+    } catch {}
+    customTheme = saved === "dark" || saved === "light";
+    showTheme(customTheme ? saved === "dark" : systemTheme.matches);
+    const follow = (event: MediaQueryListEvent) => {
+      if (!customTheme) showTheme(event.matches);
+    };
+    systemTheme.addEventListener("change", follow);
+    onCleanup(() => systemTheme.removeEventListener("change", follow));
+  });
   const [step, setStep] = createSignal(0),
     [unlocked, unlock] = createSignal(0),
     [isDemo, setDemo] = createSignal(false);
@@ -96,6 +125,7 @@ function App() {
     clearPlayer();
     setError("");
     setStep(i);
+    window.scrollTo(0, 0);
   }
   function next() {
     const i = step() + 1;
@@ -194,238 +224,258 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   const ready = () => step() !== 0 || isDemo() || Boolean(name() && tone());
-  const info = [
-    "Use speakers and turn the volume down before you play the test tone.",
-    "Leave your microphone in one position until the sweep finishes.",
-    "Cuts stay below 500 Hz. Each filter reduces a peak by up to 4 dB.",
-    "Start with low speaker volume. Choose a file your browser can play.",
-    "The JSON file includes the relative response and each parametric EQ filter.",
-  ];
   return (
     <>
       <header>
         <div class="top">
           <div class="brand">
-            <i>
-              <AudioLines size={23} />
-            </i>
+            <AudioLines aria-hidden="true" />
             Roomform
           </div>
-          <span class="divider" />
-          <span class="studio">Acoustic studio</span>
-          <div class="topEnd">
-            <span class="local">
-              <b /> Local session
-            </span>
+          <span class="product">Room correction</span>
+          <div class="tools">
+            <button class="demo" onClick={mode}>
+              <FlaskConical size={16} />
+              {isDemo() ? "Exit demo" : "Explore demo"}
+            </button>
             <button
-              class="help"
+              class="icon"
+              aria-label={dark() ? "Use light theme" : "Use dark theme"}
+              title={dark() ? "Use light theme" : "Use dark theme"}
+              onClick={toggleTheme}
+            >
+              {dark() ? <Sun /> : <Moon />}
+            </button>
+            <button
+              class="icon"
               aria-label="Open studio guide"
+              title="Studio guide"
               onClick={() => help.showModal()}
             >
-              <CircleHelp size={19} />
+              <CircleHelp />
             </button>
           </div>
         </div>
       </header>
       <main>
-        <div class="crumb">
-          <span>Workspace</span>
-          <ChevronRight size={13} /> Room correction
+        <div class="rail">
+          <h2>Calibration</h2>
+          <nav aria-label="Calibration steps">
+            <For each={steps}>
+              {(s, i) => (
+                <button
+                  classList={{ active: step() === i(), done: unlocked() > i() }}
+                  disabled={i() > unlocked() || !!busy()}
+                  aria-current={step() === i() ? "step" : undefined}
+                  onClick={() => navigate(i())}
+                >
+                  <span class="stepNum">
+                    {unlocked() > i() ? (
+                      <Check size={15} />
+                    ) : (
+                      String(i() + 1).padStart(2, "0")
+                    )}
+                  </span>
+                  {s}
+                </button>
+              )}
+            </For>
+          </nav>
         </div>
-        <section class="hero">
-          <WaveField />
-          <div class="heroCopy">
-            <div class="eyebrow">
-              <span class="dash" /> ACOUSTIC CALIBRATION
+        <article>
+          <Show when={isDemo()}>
+            <div class="demoNote">
+              <FlaskConical size={16} />
+              Demo · Example data
             </div>
-            <h1>
-              Room correction<span>.</span>
-            </h1>
-            <p>
-              Measure your room, tame uneven bass, and listen
-              <br class="wide" /> to the difference.
-            </p>
-          </div>
-        </section>
-        <div class="sessionHead">
-          <h2>Calibration session</h2>
-          <button class="mode" onClick={mode}>
-            <FlaskConical size={15} />
-            {isDemo() ? "Exit demo" : "Explore demo"} <ChevronRight size={14} />
-          </button>
-        </div>
-        <nav aria-label="Calibration steps">
-          <For each={steps}>
-            {(s, i) => (
-              <button
-                classList={{ active: step() === i(), done: unlocked() > i() }}
-                disabled={i() > unlocked() || !!busy()}
-                aria-current={step() === i() ? "step" : undefined}
-                onClick={() => navigate(i())}
+          </Show>
+          <h1>{titles[step()]}</h1>
+          <p class="intro">
+            {isDemo() && step() === 0
+              ? "Explore the calibration steps with an example room. No microphone is needed."
+              : descriptions[step()]}
+          </p>
+          <Show when={step() === 0}>
+            <div class="sectionTitle">
+              <Mic />
+              <label for="mic">Microphone</label>
+            </div>
+            <div class="inputRow">
+              <select
+                id="mic"
+                disabled={isDemo() || !!busy()}
+                value={device()}
+                onChange={(e) => {
+                  setDevice(e.currentTarget.value);
+                  setName("");
+                  unlock(0);
+                }}
               >
-                <span class="stepNum">
-                  {unlocked() > i() ? (
-                    <Check size={15} />
-                  ) : (
-                    String(i() + 1).padStart(2, "0")
+                <option value="">
+                  {isDemo()
+                    ? "Example microphone"
+                    : "System default microphone"}
+                </option>
+                <For
+                  each={devices().filter(
+                    (d) => d.deviceId && d.deviceId !== "default",
                   )}
-                </span>
-                {s}
-              </button>
-            )}
-          </For>
-        </nav>
-        <section class="work">
-          <article class="panel">
-            <div class="eyebrow">
-              STEP {String(step() + 1).padStart(2, "0")} / 05{" "}
-              <Show when={isDemo()}>
-                <em>DEMO MODE</em>
-              </Show>
-            </div>
-            <h3>{titles[step()]}</h3>
-            <p>{descriptions[step()]}</p>
-            <Show when={step() === 0}>
-              <div class="field">
-                <label for="mic">
-                  <Mic size={16} /> Microphone input
-                </label>
-                <select
-                  id="mic"
-                  disabled={isDemo() || !!busy()}
-                  value={device()}
-                  onChange={(e) => {
-                    setDevice(e.currentTarget.value);
-                    setName("");
-                    unlock(0);
-                  }}
                 >
-                  <option value="">
-                    {isDemo()
-                      ? "Example microphone"
-                      : "System default microphone"}
-                  </option>
-                  <For
-                    each={devices().filter(
-                      (d) => d.deviceId && d.deviceId !== "default",
-                    )}
-                  >
-                    {(d, i) => (
-                      <option value={d.deviceId}>
-                        {d.label || "Microphone " + (i() + 1)}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </div>
-              <div class="checks">
-                <button
-                  disabled={isDemo() || !!busy()}
-                  onClick={() => void run("mic")}
-                >
-                  {name() ? <Check /> : <Mic />}
-                  {name() ? "Input checked" : "Check microphone"}
-                </button>
-                <button
-                  disabled={isDemo() || !!busy()}
-                  onClick={() => void run("tone")}
-                >
-                  {tone() ? <Check /> : <Play />}
-                  {tone() ? "Replay test tone" : "Play test tone"}
-                </button>
-              </div>
-            </Show>
-            <Show when={step() === 1}>
-              <div class="sweepSpec">
-                <Radio />
-                <div>
-                  <strong>
-                    {isDemo() ? "Example sweep" : "Logarithmic sweep"}
-                  </strong>
-                  <small>
-                    {isDemo()
-                      ? "Load an illustrative room response. No sound will play."
-                      : "30 Hz – 12 kHz · 4 seconds · default speaker output"}
-                  </small>
-                </div>
-              </div>
-            </Show>
-            <Show when={step() === 2 || step() === 4}>
-              <div class="chartHead">
-                <Activity size={15} />
-                {isDemo() ? "Example response" : "Measured response"}{" "}
-                <small>RELATIVE dB</small>
-              </div>
-              <Curve levels={levels()} />
-              <For
-                each={bands()}
-                fallback={<p>No bass peaks met the correction threshold.</p>}
+                  {(d, i) => (
+                    <option value={d.deviceId}>
+                      {d.label || "Microphone " + (i() + 1)}
+                    </option>
+                  )}
+                </For>
+              </select>
+              <button
+                class={name() ? "secondary" : "primary"}
+                disabled={isDemo() || !!busy()}
+                onClick={() => void run("mic")}
               >
-                {(b) => (
-                  <div class="band">
-                    <strong>{b.frequency} Hz</strong>
-                    <span>Q {b.q}</span>
-                    <b>{b.gain} dB</b>
-                  </div>
-                )}
-              </For>
-            </Show>
-            <Show when={step() === 3}>
-              <label class="upload">
-                <FileAudio />
-                <strong>{fileName() || "Choose a music file"}</strong>
-                <small>Audio from your device</small>
-                <input
-                  type="file"
-                  accept="audio/*"
-                  aria-label="Choose a music file"
-                  onChange={(e) => loadFile(e.currentTarget.files?.[0])}
-                />
-              </label>
-              <audio
-                ref={audio}
-                hidden={!url()}
-                src={url() || undefined}
-                controls
-                preload="metadata"
-                onError={() => {
-                  if (url())
-                    setError(
-                      "This file could not be played. Try a WAV or MP3 file.",
-                    );
-                }}
-                onPlay={async () => {
-                  try {
-                    playback ??= player(audio, bands());
-                    await playback.resume();
-                    playback.apply(applied());
-                  } catch {
-                    audio.pause();
-                    setError(
-                      "Audio playback could not start. Try another file.",
-                    );
-                  }
-                }}
-              />
-              <div class="ab">
-                <For each={["A · Original", "B · Corrected"]}>
-                  {(s, i) => (
-                    <button
-                      disabled={!url()}
-                      aria-pressed={applied() === !!i()}
-                      onClick={() => apply(!!i())}
-                    >
-                      {s}
-                    </button>
+                {name() ? <Check /> : <Mic />}
+                {name() ? "Input checked" : "Check microphone"}
+              </button>
+            </div>
+            <p class="hint">Speak briefly while the microphone check runs.</p>
+          </Show>
+          <Show when={step() === 0 || step() === 1}>
+            <section class="instrument" aria-label="Input level meter">
+              <div class="readout">
+                <span>Input level</span>
+                <strong>
+                  {level() > -100 ? Math.round(level()) : "—"}{" "}
+                  <small>dBFS</small>
+                </strong>
+              </div>
+              <div class="meter" aria-hidden="true">
+                <For each={Array.from({ length: 48 })}>
+                  {(_, i) => (
+                    <i classList={{ lit: level() > -60 + (i() * 60) / 48 }} />
                   )}
                 </For>
               </div>
-            </Show>
-            <Show when={error()}>
-              <div role="alert" class="error">
-                {error()}
+              <div class="ruler">
+                <span>−60</span>
+                <span>−48</span>
+                <span>−36</span>
+                <span>−24</span>
+                <span>−12</span>
+                <span>0</span>
               </div>
-            </Show>
+            </section>
+          </Show>
+          <Show when={step() === 0}>
+            <div class="speakerRow">
+              <div>
+                <div class="sectionTitle">
+                  <Volume2 />
+                  <h2>Speakers</h2>
+                </div>
+                <p class="hint">
+                  Turn down the volume first. Use your system output.
+                </p>
+              </div>
+              <button
+                class={name() && !tone() ? "primary" : "secondary"}
+                disabled={isDemo() || !!busy()}
+                onClick={() => void run("tone")}
+              >
+                {tone() ? <Check /> : <Play />}
+                {tone() ? "Replay test tone" : "Play test tone"}
+              </button>
+            </div>
+          </Show>
+          <Show when={step() === 1}>
+            <div class="sweepSpec">
+              <Radio />
+              <div>
+                <strong>
+                  {isDemo() ? "Example sweep" : "Logarithmic sweep"}
+                </strong>
+                <small>
+                  {isDemo()
+                    ? "Load an illustrative room response. No sound will play."
+                    : "30 Hz – 12 kHz · 4 seconds · default speaker output"}
+                </small>
+              </div>
+            </div>
+          </Show>
+          <Show when={step() === 2 || step() === 4}>
+            <div class="chartHead">
+              <Activity size={15} />
+              {isDemo() ? "Example response" : "Measured response"}{" "}
+              <small>RELATIVE dB</small>
+            </div>
+            <Curve levels={levels()} />
+            <For
+              each={bands()}
+              fallback={<p>No bass peaks met the correction threshold.</p>}
+            >
+              {(b) => (
+                <div class="band">
+                  <strong>{b.frequency} Hz</strong>
+                  <span>Q {b.q}</span>
+                  <b>{b.gain} dB</b>
+                </div>
+              )}
+            </For>
+          </Show>
+          <Show when={step() === 3}>
+            <label class="upload">
+              <FileAudio />
+              <strong>{fileName() || "Choose a music file"}</strong>
+              <small>Audio from your device</small>
+              <input
+                type="file"
+                accept="audio/*"
+                aria-label="Choose a music file"
+                onChange={(e) => loadFile(e.currentTarget.files?.[0])}
+              />
+            </label>
+            <audio
+              ref={audio}
+              hidden={!url()}
+              src={url() || undefined}
+              controls
+              preload="metadata"
+              onError={() => {
+                if (url())
+                  setError(
+                    "This file could not be played. Try a WAV or MP3 file.",
+                  );
+              }}
+              onPlay={async () => {
+                try {
+                  playback ??= player(audio, bands());
+                  await playback.resume();
+                  playback.apply(applied());
+                } catch {
+                  audio.pause();
+                  setError("Audio playback could not start. Try another file.");
+                }
+              }}
+            />
+            <div class="ab">
+              <For each={["A · Original", "B · Corrected"]}>
+                {(s, i) => (
+                  <button
+                    disabled={!url()}
+                    aria-pressed={applied() === !!i()}
+                    onClick={() => apply(!!i())}
+                  >
+                    {s}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={error()}>
+            <div role="alert" class="error">
+              {error()}
+            </div>
+          </Show>
+          <Show when={busy() || ready()}>
             <div class="actions">
               <Show
                 when={busy()}
@@ -458,68 +508,14 @@ function App() {
                 <small role="status">{busy()}</small>
               </Show>
             </div>
-          </article>
-          <aside class="panel aside">
-            <div class="asideTitle">
-              <Activity size={19} />
-              <h4>Session monitor</h4>
-            </div>
-            <div class="monitorLabel">
-              INPUT LEVEL{" "}
-              <span>
-                {level() > -100 ? Math.round(level()) + " dBFS" : "— dBFS"}
-              </span>
-            </div>
-            <div class="meter">
-              <For each={Array.from({ length: 32 })}>
-                {(_, i) => (
-                  <i classList={{ lit: level() > -60 + (i() * 60) / 32 }} />
-                )}
-              </For>
-            </div>
-            <div class="ticks">
-              <span>−60</span>
-              <span>−30</span>
-              <span>0 dB</span>
-            </div>
-            <dl>
-              <div>
-                <dt>
-                  <Mic />
-                  Input
-                </dt>
-                <dd>{isDemo() ? "Simulated" : name() || "Unchecked"}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Volume2 />
-                  Output
-                </dt>
-                <dd>System default</dd>
-              </div>
-              <div>
-                <dt>
-                  <SlidersHorizontal />
-                  Mode
-                </dt>
-                <dd>{isDemo() ? "Demo" : "Live measurement"}</dd>
-              </div>
-            </dl>
-            <div class="tip">
-              <Headphones size={17} />
-              <div>
-                <strong>Listening note</strong>
-                <p>{info[step()]}</p>
-              </div>
-            </div>
-          </aside>
-        </section>
-        <footer>
-          <LockKeyhole size={13} /> Audio stays on this device.
-        </footer>
+          </Show>
+          <footer>
+            <LockKeyhole size={14} /> Audio stays on this device.
+          </footer>
+        </article>
       </main>
-      <dialog ref={help}>
-        <h3>Studio guide</h3>
+      <dialog ref={help} aria-labelledby="guide-title">
+        <h2 id="guide-title">Studio guide</h2>
         <p>
           Use your speakers and place your microphone where you listen. Speak
           briefly during the input check. Start at low volume and confirm you
