@@ -38,60 +38,9 @@ import {
 import { Curve } from "./Visual";
 import "./style.css";
 
-const tracks = [
-  {
-    genre: "Jazz & acoustic",
-    file: "local-forecast",
-    title: "Local Forecast",
-    cue: "Listen to the low notes behind the piano. Can you hear where one note ends and the next begins?",
-    isrc: "USUAN1300010",
-  },
-  {
-    genre: "Jazz & acoustic",
-    file: "carefree",
-    title: "Carefree",
-    cue: "Listen for the strummed strings and the short notes that sound like someone tapping blocks of wood.",
-    isrc: "USUAN1400037",
-  },
-  {
-    genre: "Classical",
-    file: "canon-in-d",
-    title: "Canon in D Major",
-    isrc: "USUAN1100301",
-    cue: "Follow the repeating low notes as more violins join in. Can you still pick them out?",
-  },
-  {
-    genre: "Classical",
-    file: "gymnopedie",
-    title: "Gymnopédie No. 1",
-    isrc: "USUAN1100787",
-    cue: "Listen to a low piano note, then the softer notes above it. Notice how long each one hangs in the air.",
-  },
-  {
-    genre: "Techno & electronic",
-    file: "cut-trance",
-    title: "Cut Trance",
-    isrc: "USUAN1100273",
-    cue: "Tap along with the low beat. Listen for the little gap between one thump and the next.",
-  },
-  {
-    genre: "Techno & electronic",
-    file: "egmont",
-    title: "Variation on Egmont",
-    isrc: "USUAN1100027",
-    cue: "Follow the piano tune over the electronic beat. Can you hear both clearly at the same time?",
-  },
-  {
-    genre: "Film score",
-    file: "movement-proposition",
-    title: "Movement Proposition",
-    isrc: "USUAN1100778",
-    cue: "Listen to the quick drum hits beneath the horns. Are they easy to count when the music gets busy?",
-  },
-];
+import { tracks } from "./tracks";
 const genres = [...new Set(tracks.map((track) => track.genre))];
-const trackUrl = (file: string) =>
-  import.meta.env.BASE_URL + "music/" + file + ".mp3";
+const trackUrl = (file: string) => import.meta.env.BASE_URL + "music/" + file;
 const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
 const titles = [
   "Check your setup",
@@ -817,6 +766,9 @@ function App() {
                     {t().title}
                   </a>{" "}
                   by Kevin MacLeod ·{" "}
+                  {t().file.endsWith(".m4a")
+                    ? "45-second excerpt with short fades · "
+                    : ""}
                   <a
                     href="https://creativecommons.org/licenses/by/4.0/"
                     target="_blank"
