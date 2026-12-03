@@ -1,0 +1,6 @@
+{
+  "name": "roomform", "private": true, "version": "0.1.0", "type": "module",
+  "scripts": {"dev":"vite","build":"tsc --noEmit && vite build","preview":"vite preview","test":"cargo test --manifest-path dsp/Cargo.toml","dsp":"wasm-pack build dsp --target web --out-dir pkg --release"},
+  "dependencies":{"solid-js":"^1.9.9","effect":"^3.19.0","lucide-solid":"^0.468.0"},
+  "devDependencies":{"typescript":"~5.9.3","vite":"^7.2.0","vite-plugin-solid":"^2.11.0","wasm-pack":"^0.14.0"}
+}
