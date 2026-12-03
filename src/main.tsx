@@ -34,7 +34,6 @@ import {
   targets,
   targetLevels,
   predicted,
-  type TargetId,
 } from "./profile";
 import { Curve } from "./Visual";
 import "./style.css";
@@ -64,12 +63,27 @@ const titles = [
   "Export your profile",
 ];
 const descriptions = [
-  "Complete both checks before measuring: check your microphone input and confirm you can hear your speakers.",
+  "Check your microphone and speakers, or skip if you already checked this setup.",
   "Place the microphone at ear height. Keep the room quiet while the sweep plays.",
   "Choose the balance you want, then compare it with your room response.",
   "Play a track and switch between original and corrected sound during the same passage.",
   "Take your response curve and filter settings with you.",
 ];
+const savedKey = "roomform-last-measurement-v1";
+const Measurement = Schema.Struct({
+  levels: Schema.Array(Schema.Finite).pipe(Schema.itemsCount(81)),
+  correlation: Schema.Finite.pipe(Schema.between(0, 1)),
+  date: Schema.String,
+});
+function lastMeasurement() {
+  try {
+    return Schema.decodeUnknownSync(Measurement)(
+      JSON.parse(localStorage.getItem(savedKey) ?? "null"),
+    );
+  } catch {
+    return null;
+  }
+}
 function App() {
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const [dark, setDark] = createSignal(systemTheme.matches);
@@ -115,6 +129,28 @@ function App() {
   const [levels, setLevels] = createSignal<number[]>([]),
     [settings, setSettings] = createSignal({ ...defaults }),
     [correlation, setCorrelation] = createSignal<number | null>(null);
+  const [saved, setSaved] = createSignal(lastMeasurement());
+  const [skippedSetup, setSkippedSetup] = createSignal(false);
+  const [reused, setReused] = createSignal(false);
+  function skipStep() {
+    if (step() === 0) {
+      setSkippedSetup(completedChecks() !== 2);
+      next();
+      return;
+    }
+    const previous = saved();
+    if (previous && !isDemo()) {
+      setLevels([...previous.levels]);
+      setCorrelation(previous.correlation);
+      setReused(true);
+    } else {
+      setLevels([...demo]);
+      setCorrelation(null);
+      setDemo(true);
+      setReused(false);
+    }
+    next();
+  }
   const target = createMemo(() => targetLevels(settings().target));
   const bands = createMemo(() => optimize(levels(), target(), settings()));
   const estimated = createMemo(() => predicted(levels(), bands()));
@@ -180,6 +216,8 @@ function App() {
     setLevels([]);
     setCorrelation(null);
     setSettings({ ...defaults });
+    setReused(false);
+    setSkippedSetup(false);
   }
   async function run(kind: "mic" | "tone" | "sweep") {
     stop();
@@ -210,6 +248,18 @@ function App() {
         } else {
           setLevels(result.levels);
           setCorrelation(result.correlation);
+          setReused(false);
+          if (result.correlation !== null) {
+            const entry = {
+              levels: result.levels,
+              correlation: result.correlation,
+              date: new Date().toLocaleString(),
+            };
+            setSaved(entry);
+            try {
+              localStorage.setItem(savedKey, JSON.stringify(entry));
+            } catch {}
+          }
           next();
         }
       }
@@ -225,6 +275,7 @@ function App() {
     }
   }
   function advance() {
+    if (step() === 0) setSkippedSetup(false);
     if (step() === 1) {
       if (isDemo()) {
         setLevels([...demo]);
@@ -323,7 +374,14 @@ function App() {
                 >
                   <span class="stepNum">{i() + 1}</span>
                   <span class="stepLabel">{s}</span>
-                  <Show when={unlocked() > i() && step() !== i()}>
+                  <Show
+                    when={
+                      unlocked() > i() &&
+                      step() !== i() &&
+                      !(i() === 0 && skippedSetup()) &&
+                      !(i() === 1 && (reused() || isDemo()))
+                    }
+                  >
                     <Check class="stepCheck" size={14} aria-label="Completed" />
                   </Show>
                 </button>
@@ -344,6 +402,27 @@ function App() {
               ? "Explore the calibration steps with an example room. No microphone is needed."
               : descriptions[step()]}
           </p>
+          <Show when={step() < 2 && !busy() && !(isDemo() && step() === 1)}>
+            <button class="skipStep" onClick={skipStep}>
+              {step() === 0
+                ? "Skip setup checks"
+                : saved()
+                  ? "Skip sweep · Use saved measurement"
+                  : "Skip sweep · Use example data"}{" "}
+              <ArrowRight size={14} />
+            </button>
+            <Show when={step() === 1 && saved()}>
+              <p class="savedHint">
+                Last measured {saved()?.date}. Reuse it for the same room and
+                speaker setup.
+              </p>
+            </Show>
+          </Show>
+          <Show when={step() >= 2 && reused()}>
+            <p class="savedHint">
+              Using your saved measurement from {saved()?.date}.
+            </p>
+          </Show>
           <Show when={step() === 0}>
             <Show when={!isDemo()}>
               <p class="setupProgress" role="status">
@@ -482,31 +561,28 @@ function App() {
           </Show>
           <Show when={step() === 2 || step() === 4}>
             <Show when={step() === 2}>
-              <label class="controlLabel" for="target">
-                Target curve
-              </label>
-              <select
-                id="target"
-                value={settings().target}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings(),
-                    target: e.currentTarget.value as TargetId,
-                  })
-                }
-              >
+              <fieldset class="targetChoices">
+                <legend>Target curve</legend>
                 <For each={targets}>
                   {(t) => (
-                    <option value={t.id}>
-                      {t.name}
-                    </option>
+                    <label class="targetOption">
+                      <input
+                        type="radio"
+                        name="target"
+                        value={t.id}
+                        checked={settings().target === t.id}
+                        onChange={() =>
+                          setSettings({ ...settings(), target: t.id })
+                        }
+                      />
+                      <span>
+                        <strong>{t.name}</strong>
+                        <small>{t.use}</small>
+                      </span>
+                    </label>
                   )}
                 </For>
-              </select>
-              <p class="hint">
-                {targets.find((t) => t.id === settings().target)?.use} Roomform
-                cuts peaks above the target and leaves dips alone.
-              </p>
+              </fieldset>
               <fieldset class="limits">
                 <legend>Correction settings</legend>
                 <label>
@@ -524,6 +600,7 @@ function App() {
                       {(n) => <option value={n}>{n} dB</option>}
                     </For>
                   </select>
+                  <small>Limits how much each peak can be turned down.</small>
                 </label>
                 <label>
                   Filter width (Q)
@@ -540,6 +617,10 @@ function App() {
                       {(n) => <option value={n}>{n}</option>}
                     </For>
                   </select>
+                  <small>
+                    Lower Q spreads the cut. Higher Q focuses it around one
+                    peak.
+                  </small>
                 </label>
                 <label>
                   Max. frequency
@@ -556,24 +637,30 @@ function App() {
                       {(n) => <option value={n}>{n} Hz</option>}
                     </For>
                   </select>
+                  <small>
+                    Only peaks centered at or below this frequency can get a
+                    filter.
+                  </small>
                 </label>
               </fieldset>
               <p class="hint">
-                Higher Q narrows each cut. Up to three filters can be centered
-                within the selected range.
+                The prediction updates as you adjust up to three cuts. Dips are
+                left alone.
               </p>
             </Show>
             <Curve
               levels={levels()}
               target={target()}
+              q={settings().q}
               estimated={estimated()}
               demo={isDemo()}
             />
             <Show when={correlation() !== null}>
               <p class="hint">
                 Peak sweep correlation: {correlation()?.toFixed(2)} / 1.00. A
-                higher value means the recording more closely matches the test
-                sweep.
+                higher value means the microphone picked up a closer match to
+                the original sweep. This describes the recording quality and
+                stays fixed when you adjust EQ.
               </p>
             </Show>
             <h2 class="filterTitle">EQ filters</h2>

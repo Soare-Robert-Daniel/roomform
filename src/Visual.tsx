@@ -1,4 +1,11 @@
-import { createMemo, createSignal, For, onMount, onCleanup } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  onMount,
+  onCleanup,
+} from "solid-js";
 import { freq } from "./profile";
 
 const ranges = [
@@ -50,6 +57,7 @@ export function Curve(props: {
   target: readonly number[];
   estimated: readonly number[];
   demo: boolean;
+  q: number;
 }) {
   let figure!: HTMLElement;
   const [width, setWidth] = createSignal(600);
@@ -75,6 +83,19 @@ export function Curve(props: {
       (best, v, i, all) => (Math.abs(v) > Math.abs(all[best]) ? i : best),
       0,
     );
+  const [lines, setLines] = createSignal({
+    measured: true,
+    target: true,
+    prediction: true,
+  });
+  const traces = ["measured", "target", "prediction"] as const;
+  const predictedChange = createMemo(() => {
+    const r = ranges[selected()];
+    const shifts = props.estimated.flatMap((v, i) =>
+      freq(i) >= r.lo && freq(i) < r.hi ? [v - props.levels[i]] : [],
+    );
+    return shifts.reduce((sum, v) => sum + v, 0) / shifts.length;
+  });
   const range = () => ranges[selected()],
     diff = () => summary()[selected()];
   const limit = () =>
@@ -98,25 +119,64 @@ export function Curve(props: {
         <h2>Room response</h2>
         <span>Level (dB) · Frequency (Hz)</span>
       </figcaption>
-      <div class="legend">
-        <span>{props.demo ? "Example" : "Measured"}</span>
-        <span>Target</span>
-        <span>Predicted with EQ</span>
+      <div class="legend" aria-label="Visible curves">
+        <For each={traces}>
+          {(key) => (
+            <button
+              type="button"
+              class={"trace " + key}
+              aria-pressed={lines()[key]}
+              onClick={() => setLines({ ...lines(), [key]: !lines()[key] })}
+            >
+              <i aria-hidden="true" />
+              {key === "prediction"
+                ? "Predicted EQ"
+                : key === "target"
+                  ? "Target"
+                  : props.demo
+                    ? "Example"
+                    : "Measured"}
+            </button>
+          )}
+        </For>
       </div>
       <svg
         role="img"
-        aria-label="Frequency response from 40 Hz to 10 kHz, with target and predicted correction"
+        aria-label="Room response by frequency range. Use the range buttons below to explore the chart."
         width="100%"
-        height="200"
-        viewBox={"0 0 " + width() + " 200"}
+        height="210"
+        viewBox={"0 0 " + width() + " 210"}
       >
-        <rect
-          x={x(range().lo)}
-          width={x(Math.min(10240, range().hi)) - x(range().lo)}
-          y="12"
-          height="156"
-          fill="var(--soft)"
-        />
+        <For each={ranges}>
+          {(r, i) => (
+            <g class="plotRegion" onClick={() => choose(i())}>
+              <rect
+                x={x(r.lo)}
+                width={x(Math.min(r.hi, 10240)) - x(r.lo)}
+                y="12"
+                height="156"
+                fill={"var(--region-" + i() + ")"}
+              />
+              <text
+                class="bandLabel"
+                x={(x(r.lo) + x(Math.min(r.hi, 10240))) / 2}
+                y="9"
+                text-anchor="middle"
+              >
+                {width() < 440
+                  ? ["Bass", "Low mid", "Mids", "Pres.", "Treble"][i()]
+                  : r.name}
+              </text>
+              <rect
+                x={x(r.lo) + 1}
+                width={x(Math.min(r.hi, 10240)) - x(r.lo) - 2}
+                y="165"
+                height={selected() === i() ? 4 : 1}
+                fill={selected() === i() ? "var(--ink)" : "var(--muted)"}
+              />
+            </g>
+          )}
+        </For>
         <For each={[-1, -0.5, 0, 0.5, 1]}>
           {(part) => (
             <>
@@ -140,18 +200,19 @@ export function Curve(props: {
             </text>
           )}
         </For>
-        <path d={path(props.levels)} stroke="var(--accent)" />
-        <path
-          d={path(props.estimated)}
-          stroke="var(--prediction)"
-          stroke-dasharray="7 3"
-        />
-        <path
-          d={path(props.target)}
-          stroke="var(--ink)"
-          stroke-dasharray="2 4"
-        />
+        <Show when={lines().measured}>
+          <path class="measured" d={path(props.levels)} />
+        </Show>
+        <Show when={lines().target}>
+          <path class="target" d={path(props.target)} />
+        </Show>
+        <Show when={lines().prediction}>
+          <path class="prediction" d={path(props.estimated)} />
+        </Show>
       </svg>
+      <p class="rangePrompt">
+        Select a frequency range to see what to listen for.
+      </p>
       <div class="rangePick" aria-label="Inspect frequency range">
         <For each={ranges}>
           {(r, i) => (
@@ -165,6 +226,7 @@ export function Curve(props: {
         </For>
       </div>
       <div class="rangeNote">
+        <h3>{range().name}</h3>
         <strong>
           {hz(range().lo)}–{hz(range().hi)} Hz · {Math.abs(diff()).toFixed(1)}{" "}
           dB {diff() >= 0 ? "above" : "below"} target on average
@@ -175,6 +237,15 @@ export function Curve(props: {
             : diff() <= -2
               ? range().low
               : "Close to target in this range. " + range().cue}
+        </p>
+        <p class="deltaNote">
+          {Math.abs(predictedChange()) < 0.05
+            ? "The current filters leave this range essentially unchanged."
+            : "With Q " +
+              props.q +
+              ", EQ lowers this range by " +
+              Math.abs(predictedChange()).toFixed(1) +
+              " dB on average."}
         </p>
       </div>
     </figure>

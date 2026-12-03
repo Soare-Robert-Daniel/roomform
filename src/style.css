@@ -762,20 +762,6 @@ dialog::backdrop {
   flex-wrap: wrap;
   gap: 5px 14px;
 }
-.legend span::before {
-  content: "";
-  display: inline-block;
-  width: 17px;
-  border-top: 3px solid var(--accent);
-  margin-right: 5px;
-  vertical-align: middle;
-}
-.legend span:nth-child(2)::before {
-  border-top: 3px dotted var(--ink);
-}
-.legend span:nth-child(3)::before {
-  border-top: 3px dashed var(--prediction);
-}
 .rangePick {
   gap: 4px;
 }
@@ -843,5 +829,190 @@ dialog::backdrop {
   .rangePick button {
     padding-inline: 7px;
     font-size: 14px;
+  }
+}
+:root {
+  --measured: #0c1c32;
+  --prediction: #b1530a;
+  --target: #485154;
+  --region-0: #e7edf7;
+  --region-1: #f6eadf;
+  --region-2: #ece8f2;
+  --region-3: #e2eee8;
+  --region-4: #f3efda;
+}
+:root[data-theme="dark"] {
+  --measured: #587fa7;
+  --prediction: #ffe09b;
+  --target: #c4c9cf;
+  --region-0: #202937;
+  --region-1: #302822;
+  --region-2: #2b2634;
+  --region-3: #202f29;
+  --region-4: #302f23;
+}
+.targetChoices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.targetChoices legend {
+  font-size: 18px;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.targetOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--field);
+}
+.targetOption:has(:checked) {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.targetOption input {
+  width: 17px;
+  height: 17px;
+  margin: 3px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.targetOption small,
+.limits small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.limits small {
+  margin-top: 7px;
+}
+.skipStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--accent);
+  padding: 0 6px;
+  margin: -16px 0 18px;
+  font-weight: 600;
+}
+.savedHint {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.legend {
+  gap: 4px 8px;
+}
+.trace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.trace i {
+  width: 22px;
+  border-top: 2px dashed var(--measured);
+}
+.trace.target i {
+  border-top: 3px dotted var(--target);
+}
+.trace.prediction i {
+  border-top: 4px solid var(--prediction);
+}
+.trace[aria-pressed="false"] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.trace[aria-pressed="false"] i {
+  opacity: 0.35;
+}
+.responsePlot svg .measured {
+  stroke: var(--measured);
+  stroke-dasharray: 6 4;
+}
+.responsePlot svg .target {
+  stroke: var(--target);
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+}
+.responsePlot svg .prediction {
+  stroke: var(--prediction);
+  stroke-width: 3.3;
+  stroke-linejoin: round;
+}
+.responsePlot svg :is(path, line, text) {
+  pointer-events: none;
+}
+.plotRegion {
+  cursor: pointer;
+}
+.rangePrompt {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.rangePick {
+  gap: 5px;
+}
+.rangePick button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+.rangePick button[aria-pressed="true"] {
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.rangeNote {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.rangeNote h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.rangeNote .deltaNote {
+  color: var(--ink);
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .targetChoices {
+    grid-template-columns: 1fr;
+  }
+  .targetOption {
+    padding: 9px 12px;
+  }
+  .limits {
+    grid-template-columns: 1fr;
+  }
+  .limits label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 100px;
+    align-items: center;
+  }
+  .limits small {
+    grid-column: 1/-1;
+    margin: 0 0 5px;
+  }
+  .rangePick button {
+    flex: 1;
+    padding-inline: 5px;
+    font-size: 13px;
   }
 }

@@ -14,7 +14,7 @@ Use Node 22.12 or later. Run `npm ci`, then `npm run dev`. Open the URL printed 
 4. Review the relative response and the proposed cuts. Play a bundled track or open a local song to switch between original and corrected playback.
 5. Export the profile as JSON. It contains 81 relative levels at frequencies of 40 × 2^(index/10) Hz and peak filter settings. Demo exports include the source “demo”.
 
-The capture uses one microphone position and the default speaker output. It includes the speaker, room, and microphone response. It cannot measure calibrated sound pressure or correct other apps. Device processing can affect results. Use the same listening position and speaker settings when comparing runs. Session data stays in memory until you leave. No accounts, uploads, or server API.
+The capture uses one microphone position and the default speaker output. It includes the speaker, room, and microphone response. It cannot measure calibrated sound pressure or correct other apps. Device processing can affect results. Use the same listening position and speaker settings when comparing runs. The latest successful response and sweep correlation are saved on this browser for reuse. Raw microphone audio stays in memory. Skip setup checks to go directly to Measure. Skip the sweep to reuse the saved measurement or explore labeled demo data. No accounts, uploads, or server API.
 
 ## DSP
 
