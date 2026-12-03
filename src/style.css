@@ -1,3 +1,5 @@
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+
 :root {
   color-scheme: light;
   --page: #f9f8f4;
@@ -10,7 +12,7 @@
   --soft: #e9ecfa;
   --error: #973921;
   font:
-    16px/1.5 "Inter",
+    16px/1.5 "Atkinson Hyperlegible Next Variable",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
@@ -183,8 +185,8 @@ nav button:enabled:hover {
 .stepNum {
   width: 22px;
   font:
-    12px/1.4 ui-monospace,
-    monospace;
+    12px/1.4 "Atkinson Hyperlegible Next Variable",
+    sans-serif;
   font-variant-numeric: tabular-nums;
 }
 article {
@@ -289,8 +291,8 @@ select:disabled {
 }
 .readout strong {
   font:
-    18px ui-monospace,
-    monospace;
+    18px "Atkinson Hyperlegible Next Variable",
+    sans-serif;
 }
 .readout small {
   font-size: 11px;
@@ -317,8 +319,15 @@ select:disabled {
   justify-content: space-between;
   color: #c3cbc3;
   font:
-    10px/1.5 ui-monospace,
-    monospace;
+    10px/1.5 "Atkinson Hyperlegible Next Variable",
+    sans-serif;
+}
+.meterNote {
+  margin-top: 10px;
+  color: #d1d6d0;
+  font-size: 14px;
+  line-height: 1.4;
+  max-width: 62ch;
 }
 .speakerRow {
   border-block: 1px solid var(--line);
@@ -379,8 +388,8 @@ footer {
 .curve text {
   fill: var(--muted);
   font:
-    12px ui-monospace,
-    monospace;
+    12px "Atkinson Hyperlegible Next Variable",
+    sans-serif;
 }
 .band {
   border-top: 1px solid var(--line);
@@ -494,8 +503,8 @@ dialog::backdrop {
     display: grid;
     place-items: center;
     font:
-      550 13px/1 ui-monospace,
-      monospace;
+      550 13px/1 "Atkinson Hyperlegible Next Variable",
+      sans-serif;
     font-variant-numeric: tabular-nums;
     background: var(--field);
   }

@@ -339,7 +339,7 @@ function App() {
           <Show when={step() === 0 || step() === 1}>
             <section class="instrument" aria-label="Input level meter">
               <div class="readout">
-                <span>Input level</span>
+                <span>Microphone level</span>
                 <strong>
                   {level() > -100 ? Math.round(level()) : "—"}{" "}
                   <small>dBFS</small>
@@ -360,6 +360,11 @@ function App() {
                 <span>−12</span>
                 <span>0</span>
               </div>
+              <p class="meterNote">
+                {isDemo()
+                  ? "The meter stays idle in demo mode."
+                  : "During a check or sweep, more bars mean a stronger microphone signal. If the bars reach 0, lower the microphone input level to avoid distortion."}
+              </p>
             </section>
           </Show>
           <Show when={step() === 0}>
