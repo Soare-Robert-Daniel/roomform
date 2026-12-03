@@ -20,4 +20,4 @@ class Capture extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('roomform-capture', Capture);
+registerProcessor("roomform-capture", Capture);
