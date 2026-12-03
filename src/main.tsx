@@ -55,7 +55,7 @@ const titles = [
 const descriptions = [
   "Check your microphone and speakers, or skip if you already checked this setup.",
   "Place the microphone at ear height. Keep the room quiet while the test sound plays.",
-  "Choose how you want music to sound. The chart shows which sounds your settings would turn down.",
+  "Compare the original sound with the changes suggested for your listening position.",
   "Play a track and switch between original and corrected sound during the same passage.",
   "Take your response curve and filter settings with you.",
 ];
@@ -414,6 +414,68 @@ function App() {
     });
     onCleanup(dispose);
   });
+  const StepActions = () => (
+<div class="actions">
+            <Show
+              when={busy()}
+              fallback={
+                <button
+                  class="primary"
+                  disabled={!ready()}
+                  onClick={() => (step() === 4 ? exportFile() : advance())}
+                >
+                  {
+                    [
+                      "Continue to measure",
+                      "Measure my room",
+                      "Listen to correction",
+                      "View results",
+                      "Export room profile",
+                    ][step()]
+                  }
+                  {step() === 4 ? (
+                    <Download size={16} />
+                  ) : (
+                    <ArrowRight size={16} />
+                  )}
+                </button>
+              }
+            >
+              <button class="primary" onClick={stop}>
+                <Square size={14} /> Stop
+              </button>
+              <small role="status">{busy()}</small>
+            </Show>
+            <Show when={step() === 0 && !ready() && !busy()}>
+              <button class="skipAction" onClick={skipStep}>
+                Skip setup checks
+              </button>
+            </Show>
+            <Show when={step() >= 2 && (isDemo() || reused())}>
+              <button class="secondary" onClick={openMeasurement}>
+                Measure my room
+              </button>
+            </Show>
+            <Show when={step() === 1 && isDemo() && !busy()}>
+              <button class="skipAction" onClick={skipStep}>
+                Load example response
+              </button>
+            </Show>
+            <Show when={step() === 1 && !busy() && !isDemo()}>
+              <button class="skipAction" onClick={skipStep}>
+                {saved()
+                  ? "Skip test · Use saved measurement"
+                  : "Skip test · Use example data"}
+              </button>
+              <Show when={saved()}>
+                <p class="savedHint">
+                  Last measured {saved()?.date}. Reuse it for the same room and
+                  speaker setup.
+                </p>
+              </Show>
+            </Show>
+          </div>
+  );
   return (
     <>
       <header>
@@ -548,6 +610,19 @@ function App() {
               during the check.
             </p>
           </Show>
+          <Show when={step() === 1}>
+            <fieldset class="targetChoices" disabled={!!busy()}>
+              <legend>Choose a test sound</legend>
+              <For each={Object.entries(probes)}>{([id, probe]) => (
+                <label class="targetOption">
+                  <input type="radio" name="test-sound" value={id} checked={method() === id}
+                    onChange={() => setMethod(id as Probe)} />
+                  <span><strong>{probe.name}</strong><small>{probe.cue}</small></span>
+                </label>
+              )}</For>
+            </fieldset>
+            <p class="hint">Start at low volume. Stay quiet for the four-second test and a moment afterward.</p>
+          </Show>
           <Show when={step() === 0 || step() === 1}>
             <section class="instrument" aria-label="Input level meter">
               <div class="readout">
@@ -575,7 +650,7 @@ function App() {
               <p class="meterNote">
                 {isDemo()
                   ? "The meter stays idle in demo mode."
-                  : "During a check or recording, more bars mean a stronger microphone signal. If the bars reach 0, lower the microphone input level to avoid distortion."}
+                  : "More bars mean a louder input. If they reach 0, lower the microphone level."}
               </p>
             </section>
           </Show>
@@ -636,21 +711,15 @@ function App() {
               </div>
             </div>
           </Show>
-          <Show when={step() === 1}>
-            <fieldset class="targetChoices" disabled={!!busy()}>
-              <legend>Choose a test sound</legend>
-              <For each={Object.entries(probes)}>{([id, probe]) => (
-                <label class="targetOption">
-                  <input type="radio" name="test-sound" value={id} checked={method() === id}
-                    onChange={() => setMethod(id as Probe)} />
-                  <span><strong>{probe.name}</strong><small>{probe.cue}</small></span>
-                </label>
-              )}</For>
-            </fieldset>
-            <p class="hint">Start at low volume. Stay quiet for the four-second test and a moment afterward.</p>
-          </Show>
           <Show when={step() === 2 || step() === 4}>
+            <section class="advice" aria-label="Correction summary">
+              <h2>{bands().length ? "Suggested correction" : "No cuts suggested"}</h2>
+              <p>{bands().length ? ("Turn down " + bands().length + (bands().length === 1 ? " group of notes" : " groups of notes") + " by up to " + Math.max(...bands().map(b => -b.gain)) + " dB.") : "Your current settings leave the sound unchanged."}</p>
+              <StepActions />
+            </section>
             <Show when={step() === 2}>
+              <details class="settingsGroup">
+                <summary>Listening target <span>{targets.find(t => t.id === settings().target)?.name}</span></summary>
               <fieldset class="targetChoices" disabled={!!busy()}>
                 <legend>How do you like your music?</legend>
                 <For each={targets}>
@@ -673,10 +742,22 @@ function App() {
                   )}
                 </For>
               </fieldset>
-              <Show when={targets.find(t => t.id === settings().target && "source" in t)}>{t => {
-                const preset = t();
+              <Show when={targets.find(t => t.id === settings().target && "source" in t)} keyed>{preset => {
                 return "source" in preset && <a class="hint" href={preset.source} target="_blank" rel="noreferrer">Published curve data</a>;
               }}</Show>
+              </details>
+            </Show>
+            <Curve
+              levels={levels()}
+              target={target()}
+              q={settings().q}
+              checked={checkedLevels()}
+              estimated={estimated()}
+              demo={isDemo()}
+            />
+            <Show when={step() === 2}>
+              <details class="settingsGroup">
+                <summary>Correction settings <span>{algorithms.find(a => a.id === settings().algorithm)?.technical} · {settings().maxCut} dB max</span></summary>
               <fieldset class="targetChoices" disabled={!!busy()}>
                 <legend>How should Roomform choose the cuts?</legend>
                 <For each={algorithms}>{a => (
@@ -753,15 +834,8 @@ function App() {
                 The app can turn down up to three loud spots. Watch the
                 estimated line change as you try different settings.
               </p>
+              </details>
             </Show>
-            <Curve
-              levels={levels()}
-              target={target()}
-              q={settings().q}
-              checked={checkedLevels()}
-              estimated={estimated()}
-              demo={isDemo()}
-            />
             <Show when={step() === 2}>
               <section class="rangeNote">
                 <h3>Check the correction in your room</h3>
@@ -772,10 +846,13 @@ function App() {
                   <button class="secondary" disabled={!!busy()} onClick={() => void run("verify")}>
                     <Radio />{checkedLevels() ? "Check again" : "Measure with correction"}
                   </button>
+                  <Show when={busy()}><button class="secondary" onClick={stop}><Square size={14} /> Stop test</button><small role="status">{busy()}</small></Show>
                   <Show when={checkedLevels()}><p role="status">The chart now shows both recordings. Short dashes mark the sound with correction.</p></Show>
                 </Show>
               </section>
             </Show>
+            <details class="settingsGroup">
+              <summary>Measurement details <span>Room decay and filter values</span></summary>
             <Show when={correlation() !== null}>
               <p class="hint">
                 Test sound match: {correlation()?.toFixed(2)} out of 1. A higher
@@ -819,6 +896,7 @@ function App() {
                 </div>
               )}
             </For>
+            </details>
           </Show>
           <Show when={step() === 3}>
             <section class="playbackDock" aria-label="Playback controls">
@@ -867,10 +945,10 @@ function App() {
             <Show when={track()}>
               {(t) => <p class="listenCue">{t().cue}</p>}
             </Show>
-            <section class="rangeNote">
-              <h3>Recommended for this correction</h3>
+            <section class="advice">
+              <h2>Recommended for this correction</h2>
               <Show when={picks().length} fallback={<p>Your current settings make no cuts. Choose any track below.</p>}>
-                <p>These tracks have the most energy where your settings turn the sound down. Try the first pick and switch between A and B during the same passage.</p>
+                <p>These tracks emphasize the notes your correction turns down.</p>
                 <div class="trackOptions">
                   <For each={picks()}>{({ track: pick, hz }, i) => (
                     <button class="secondary pick" aria-pressed={track()?.file === pick.file}
@@ -882,6 +960,8 @@ function App() {
                 </div>
               </Show>
             </section>
+            <details class="settingsGroup libraryGroup">
+              <summary>Browse all tracks <span>{tracks.length} tracks by genre</span></summary>
             <fieldset class="trackLibrary">
               <legend>Choose a track</legend>
               <For each={genres}>
@@ -908,6 +988,7 @@ function App() {
                 )}
               </For>
             </fieldset>
+            </details>
             <Show when={track()}>
               {(t) => (
                 <p class="musicCredit">
@@ -952,66 +1033,7 @@ function App() {
               {error()}
             </div>
           </Show>
-          <div class="actions">
-            <Show
-              when={busy()}
-              fallback={
-                <button
-                  class="primary"
-                  disabled={!ready()}
-                  onClick={() => (step() === 4 ? exportFile() : advance())}
-                >
-                  {
-                    [
-                      "Continue to measure",
-                      "Measure my room",
-                      "Listen to correction",
-                      "View results",
-                      "Export room profile",
-                    ][step()]
-                  }
-                  {step() === 4 ? (
-                    <Download size={16} />
-                  ) : (
-                    <ArrowRight size={16} />
-                  )}
-                </button>
-              }
-            >
-              <button class="primary" onClick={stop}>
-                <Square size={14} /> Stop
-              </button>
-              <small role="status">{busy()}</small>
-            </Show>
-            <Show when={step() === 0 && !ready() && !busy()}>
-              <button class="skipAction" onClick={skipStep}>
-                Skip setup checks
-              </button>
-            </Show>
-            <Show when={step() >= 2 && (isDemo() || reused())}>
-              <button class="secondary" onClick={openMeasurement}>
-                Measure my room
-              </button>
-            </Show>
-            <Show when={step() === 1 && isDemo() && !busy()}>
-              <button class="skipAction" onClick={skipStep}>
-                Load example response
-              </button>
-            </Show>
-            <Show when={step() === 1 && !busy() && !isDemo()}>
-              <button class="skipAction" onClick={skipStep}>
-                {saved()
-                  ? "Skip test · Use saved measurement"
-                  : "Skip test · Use example data"}
-              </button>
-              <Show when={saved()}>
-                <p class="savedHint">
-                  Last measured {saved()?.date}. Reuse it for the same room and
-                  speaker setup.
-                </p>
-              </Show>
-            </Show>
-          </div>
+          <Show when={step() !== 2 && step() !== 4}><StepActions /></Show>
           <footer>
             <LockKeyhole size={14} /> Audio stays on this device.
           </footer>

@@ -148,9 +148,9 @@ footer,
 }
 main {
   display: grid;
-  grid-template-columns: 200px minmax(0, 690px);
-  gap: clamp(35px, 6vw, 92px);
-  padding-block: 52px;
+  grid-template-columns: 178px minmax(0, 800px);
+  gap: clamp(28px, 4vw, 60px);
+  padding-block: 34px;
 }
 .rail {
   border-right: 1px solid var(--line);
@@ -193,7 +193,7 @@ article {
   min-width: 0;
 }
 h1 {
-  font-size: clamp(32px, 3.8vw, 52px);
+  font-size: 38px;
   line-height: 1.08;
   letter-spacing: -0.04em;
   font-weight: 650;
@@ -202,7 +202,7 @@ h1 {
 .intro {
   color: var(--muted);
   max-width: 58ch;
-  margin: 9px 0 30px;
+  margin: 7px 0 20px;
 }
 .sectionTitle {
   gap: 9px;
@@ -870,7 +870,7 @@ dialog::backdrop {
   --region-4: #f3efda;
 }
 :root[data-theme="dark"] {
-  --measured: #587fa7;
+  --measured: #91b6dd;
   --prediction: #ffe09b;
   --target: #c4c9cf;
   --region-0: #202937;
@@ -1126,3 +1126,45 @@ dialog::backdrop {
 .pick[aria-pressed="true"] { outline: 2px solid var(--accent); }
 
 .targetChoices + .targetChoices, .hint + .targetChoices { margin-top: 20px; }
+
+:root {
+  --advice-bg: #e7f2eb;
+  --advice-ink: #254c38;
+}
+:root[data-theme="dark"] {
+  --advice-bg: #22362e;
+  --advice-ink: #d3efdf;
+}
+.advice {
+  padding: 16px 20px;
+  margin-block: 14px;
+  background: var(--advice-bg);
+  color: var(--advice-ink);
+  border-radius: 8px;
+}
+.advice h2 { font-size: 19px; line-height: 1.3; }
+.advice p { font-size: 15px; margin-block: 4px; }
+.advice .actions { margin-top: 12px; }
+.advice .pick { min-height: 54px; background: var(--field); color: var(--ink); margin: 0; gap: 2px; }
+.advice .trackOptions { margin-top: 12px; }
+.settingsGroup { border-block-end: 1px solid var(--line); }
+.settingsGroup > summary {
+  cursor: pointer;
+  padding-block: 14px;
+  font-weight: 650;
+}
+.settingsGroup > summary span { color: var(--muted); font-size: 14px; font-weight: 450; margin-inline-start: 10px; }
+.settingsGroup[open] { padding-bottom: 16px; }
+.settingsGroup > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 700px) {
+  .advice .trackOptions { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 560px) {
+  .advice { padding: 14px; }
+  .settingsGroup > summary span { display: block; margin-inline-start: 18px; }
+}
+
+@media (max-width: 560px) {
+  .advice .actions .primary { width: auto; }
+  .advice .actions { gap: 6px; }
+}
