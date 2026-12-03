@@ -1,4 +1,5 @@
 import { Data, Effect } from "effect";
+import { makeProbe, type Probe } from "./probe";
 import type { Band } from "./profile";
 
 class AudioFailure extends Data.TaggedError("AudioFailure")<{
@@ -58,6 +59,8 @@ export function capture(
   signal: AbortSignal,
   level: (db: number) => void,
   status: (text: string) => void,
+  method: Probe,
+  bands: Band[] = [],
 ) {
   return Effect.runPromise(
     Effect.scoped(
@@ -72,20 +75,7 @@ export function capture(
         const channels = ctx.createMediaStreamSource(stream);
         const capture = new AudioWorkletNode(ctx, "roomform-capture");
         const rate = ctx.sampleRate;
-        const frames = Math.round(rate * 4);
-        const reference = new Float32Array(frames);
-        if (measure) {
-          const ratio = Math.log(12000 / 30);
-          for (let i = 0; i < frames; i++) {
-            const phase =
-              ((2 * Math.PI * 30 * 4) / ratio) *
-              Math.expm1((i / frames) * ratio);
-            reference[i] =
-              0.055 *
-              Math.sin(phase) *
-              Math.min(1, i / (rate * 0.035), (frames - i) / (rate * 0.035));
-          }
-        }
+        const reference = measure ? makeProbe(method, rate) : new Float32Array();
         const mic = yield* attempt(
           () =>
             new Promise<Float32Array>((resolve, reject) => {
@@ -110,15 +100,15 @@ export function capture(
                 if (count === 0) {
                   status(
                     measure
-                      ? "Recording room and sweep…"
+                      ? "Recording the test sound…"
                       : "Checking microphone input…",
                   );
                   if (measure) {
-                    const buffer = ctx.createBuffer(1, frames, rate);
+                    const buffer = ctx.createBuffer(1, reference.length, rate);
                     buffer.getChannelData(0).set(reference);
                     const source = ctx.createBufferSource();
                     source.buffer = buffer;
-                    source.connect(ctx.destination);
+                    connectFilters(ctx, source, ctx.destination, bands, true);
                     source.start(ctx.currentTime + 0.5);
                   }
                 }
@@ -161,7 +151,7 @@ export function capture(
           };
         }
         stream.getTracks().forEach((t) => t.stop());
-        status("Analyzing the sweep…");
+        status("Analyzing the recording…");
         const worker = yield* Effect.acquireRelease(
           Effect.sync(
             () =>
@@ -219,23 +209,28 @@ export function testTone(signal: AbortSignal, output: string) {
   );
 }
 
-export function player(el: HTMLAudioElement, bands: Band[], output: string) {
-  const ctx = new AudioContext(),
-    src = ctx.createMediaElementSource(el),
-    gain = ctx.createGain();
+function connectFilters(ctx: AudioContext, src: AudioNode, destination: AudioNode, bands: Band[], enabled: boolean) {
   let previous: AudioNode = src;
   const filters = bands.map((b) => {
     const f = ctx.createBiquadFilter();
     f.type = "peaking";
     f.frequency.value = b.frequency;
     f.Q.value = b.q;
-    f.gain.value = 0;
+    f.gain.value = enabled ? b.gain : 0;
     previous.connect(f);
     previous = f;
     return f;
   });
+  previous.connect(destination);
+  return filters;
+}
+
+export function player(el: HTMLAudioElement, bands: Band[], output: string) {
+  const ctx = new AudioContext(),
+    src = ctx.createMediaElementSource(el),
+    gain = ctx.createGain();
+  const filters = connectFilters(ctx, src, gain, bands, false);
   gain.gain.value = 0.35;
-  previous.connect(gain);
   return {
     resume: async () => {
       await ctx.resume();

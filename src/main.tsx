@@ -32,13 +32,15 @@ import {
   Profile,
   defaults,
   targets,
+  algorithms,
   targetLevels,
   predicted,
 } from "./profile";
 import { Curve } from "./Visual";
 import "./style.css";
 
-import { tracks } from "./tracks";
+import { probes, type Probe } from "./probe";
+import { tracks, listeningPicks } from "./tracks";
 import { registerStudioTools } from "./webmcp";
 const genres = [...new Set(tracks.map((track) => track.genre))];
 const trackUrl = (file: string) => import.meta.env.BASE_URL + "music/" + file;
@@ -52,7 +54,7 @@ const titles = [
 ];
 const descriptions = [
   "Check your microphone and speakers, or skip if you already checked this setup.",
-  "Place the microphone at ear height. Keep the room quiet while the sweep plays.",
+  "Place the microphone at ear height. Keep the room quiet while the test sound plays.",
   "Choose how you want music to sound. The chart shows which sounds your settings would turn down.",
   "Play a track and switch between original and corrected sound during the same passage.",
   "Take your response curve and filter settings with you.",
@@ -62,6 +64,7 @@ const Measurement = Schema.Struct({
   levels: Schema.Array(Schema.Finite).pipe(Schema.itemsCount(81)),
   correlation: Schema.Finite.pipe(Schema.between(0, 1)),
   date: Schema.String,
+  method: Schema.optional(Schema.Literal("sweep", "pink", "white")),
   decaySeconds: Schema.optional(Schema.NullOr(Schema.Finite)),
 });
 function lastMeasurement() {
@@ -123,14 +126,19 @@ function App() {
   const [saved, setSaved] = createSignal(lastMeasurement());
   const [skippedSetup, setSkippedSetup] = createSignal(false);
   const [reused, setReused] = createSignal(false);
+  const [method, setMethod] = createSignal<Probe>("sweep");
+  const [baselineMethod, setBaselineMethod] = createSignal<Probe>("sweep");
+  const [followup, setFollowup] = createSignal<{ key: string; levels: number[] }>();
   function skipStep() {
     if (step() === 0) {
       setSkippedSetup(completedChecks() !== 2);
       next();
       return;
     }
+    setFollowup(undefined);
     const previous = saved();
     if (previous && !isDemo()) {
+      setBaselineMethod(previous.method ?? "sweep");
       setLevels([...previous.levels]);
       setCorrelation(previous.correlation);
       setDecay(previous.decaySeconds ?? null);
@@ -147,6 +155,9 @@ function App() {
   const target = createMemo(() => targetLevels(settings().target));
   const bands = createMemo(() => optimize(levels(), target(), settings()));
   const estimated = createMemo(() => predicted(levels(), bands()));
+  const picks = createMemo(() => listeningPicks(estimated().map((v, i) => v - levels()[i])));
+  const checkKey = () => JSON.stringify([settings(), device(), output()]);
+  const checkedLevels = () => followup()?.key === checkKey() ? followup()?.levels : undefined;
   const [url, setUrl] = createSignal(""),
     [fileName, setFileName] = createSignal(""),
     [applied, setApplied] = createSignal(false);
@@ -197,7 +208,7 @@ function App() {
     stop();
     clearPlayer();
     setError("");
-    if (i === 3) setUrl(trackUrl(tracks[0].file));
+    if (i === 3) setUrl(trackUrl((picks()[0]?.track ?? tracks[0]).file));
     setStep(i);
     window.scrollTo(0, 0);
   }
@@ -213,6 +224,7 @@ function App() {
     setTone(false);
     setHeard(false);
     setName("");
+    setFollowup(undefined);
     setLevels([]);
     setCorrelation(null);
     setDecay(null);
@@ -220,9 +232,10 @@ function App() {
     setReused(false);
     setSkippedSetup(false);
   }
-  async function run(kind: "mic" | "tone" | "sweep") {
+  async function run(kind: "mic" | "tone" | "sweep" | "verify") {
     stop();
     setError("");
+    const key = checkKey();
     const active = new AbortController();
     controller = active;
     if (kind === "mic") {
@@ -237,17 +250,23 @@ function App() {
       } else {
         const result = await capture(
           device(),
-          kind === "sweep",
+          kind !== "mic",
           output(),
           active.signal,
           setLevel,
           setBusy,
+          kind === "verify" ? baselineMethod() : method(),
+          kind === "verify" ? bands() : [],
         );
         if (active.signal.aborted) return;
         if (kind === "mic") {
           setName(result.device || "Default microphone");
           await refresh().catch(() => {});
+        } else if (kind === "verify") {
+          setFollowup({ key, levels: result.levels });
         } else {
+          setBaselineMethod(method());
+          setFollowup(undefined);
           setLevels(result.levels);
           setCorrelation(result.correlation);
           setDecay(result.decaySeconds);
@@ -257,6 +276,7 @@ function App() {
               levels: result.levels,
               correlation: result.correlation,
               decaySeconds: result.decaySeconds,
+              method: method(),
               date: new Date().toLocaleString(),
             };
             setSaved(entry);
@@ -282,6 +302,7 @@ function App() {
     navigate(1);
     setDemo(false);
     setReused(false);
+    setFollowup(undefined);
     setLevels([]);
     setCorrelation(null);
     setDecay(null);
@@ -327,6 +348,8 @@ function App() {
       frequenciesHz: levels().map((_, i) => freq(i)),
       levels: levels(),
       filters: bands(),
+      measurementMethod: isDemo() ? undefined : baselineMethod(),
+      checkedLevels: checkedLevels(),
     });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
@@ -552,7 +575,7 @@ function App() {
               <p class="meterNote">
                 {isDemo()
                   ? "The meter stays idle in demo mode."
-                  : "During a check or sweep, more bars mean a stronger microphone signal. If the bars reach 0, lower the microphone input level to avoid distortion."}
+                  : "During a check or recording, more bars mean a stronger microphone signal. If the bars reach 0, lower the microphone input level to avoid distortion."}
               </p>
             </section>
           </Show>
@@ -614,21 +637,21 @@ function App() {
             </div>
           </Show>
           <Show when={step() === 1}>
-            <div class="sweepSpec">
-              <Radio />
-              <div>
-                <strong>Room sound test</strong>
-                <small>
-                  Turn your speakers down. A tone slides from low to high for
-                  four seconds. Stay quiet for a moment afterward so the
-                  microphone can hear the sound fade.
-                </small>
-              </div>
-            </div>
+            <fieldset class="targetChoices" disabled={!!busy()}>
+              <legend>Choose a test sound</legend>
+              <For each={Object.entries(probes)}>{([id, probe]) => (
+                <label class="targetOption">
+                  <input type="radio" name="test-sound" value={id} checked={method() === id}
+                    onChange={() => setMethod(id as Probe)} />
+                  <span><strong>{probe.name}</strong><small>{probe.cue}</small></span>
+                </label>
+              )}</For>
+            </fieldset>
+            <p class="hint">Start at low volume. Stay quiet for the four-second test and a moment afterward.</p>
           </Show>
           <Show when={step() === 2 || step() === 4}>
             <Show when={step() === 2}>
-              <fieldset class="targetChoices">
+              <fieldset class="targetChoices" disabled={!!busy()}>
                 <legend>How do you like your music?</legend>
                 <For each={targets}>
                   {(t) => (
@@ -644,13 +667,27 @@ function App() {
                       />
                       <span>
                         <strong>{t.name}</strong>
-                        <small>{t.use}</small>
+                        <small>{t.technical}</small><small>{t.use}</small>
                       </span>
                     </label>
                   )}
                 </For>
               </fieldset>
-              <fieldset class="limits">
+              <Show when={targets.find(t => t.id === settings().target && "source" in t)}>{t => {
+                const preset = t();
+                return "source" in preset && <a class="hint" href={preset.source} target="_blank" rel="noreferrer">Published curve data</a>;
+              }}</Show>
+              <fieldset class="targetChoices" disabled={!!busy()}>
+                <legend>How should Roomform choose the cuts?</legend>
+                <For each={algorithms}>{a => (
+                  <label class="targetOption">
+                    <input type="radio" name="algorithm" value={a.id} checked={settings().algorithm === a.id}
+                      onChange={() => setSettings({ ...settings(), algorithm: a.id })} />
+                    <span><strong>{a.name}</strong><small>{a.technical}</small><small>{a.use}</small></span>
+                  </label>
+                )}</For>
+              </fieldset>
+              <fieldset class="limits" disabled={!!busy()}>
                 <legend>Correction settings</legend>
                 <label>
                   How much quieter?
@@ -721,9 +758,24 @@ function App() {
               levels={levels()}
               target={target()}
               q={settings().q}
+              checked={checkedLevels()}
               estimated={estimated()}
               demo={isDemo()}
             />
+            <Show when={step() === 2}>
+              <section class="rangeNote">
+                <h3>Check the correction in your room</h3>
+                <Show when={!isDemo() && bands().length} fallback={<p>{isDemo()
+                  ? "Measure your own room first to check a correction at your seat."
+                  : "These settings leave the sound unchanged. There are no filters to test."}</p>}>
+                  <p>Keep the microphone in the same spot and leave the speaker volume where it was. We’ll play the same test with your current settings and add what the microphone hears to the chart.</p>
+                  <button class="secondary" disabled={!!busy()} onClick={() => void run("verify")}>
+                    <Radio />{checkedLevels() ? "Check again" : "Measure with correction"}
+                  </button>
+                  <Show when={checkedLevels()}><p role="status">The chart now shows both recordings. Short dashes mark the sound with correction.</p></Show>
+                </Show>
+              </section>
+            </Show>
             <Show when={correlation() !== null}>
               <p class="hint">
                 Test sound match: {correlation()?.toFixed(2)} out of 1. A higher
@@ -815,6 +867,21 @@ function App() {
             <Show when={track()}>
               {(t) => <p class="listenCue">{t().cue}</p>}
             </Show>
+            <section class="rangeNote">
+              <h3>Recommended for this correction</h3>
+              <Show when={picks().length} fallback={<p>Your current settings make no cuts. Choose any track below.</p>}>
+                <p>These tracks have the most energy where your settings turn the sound down. Try the first pick and switch between A and B during the same passage.</p>
+                <div class="trackOptions">
+                  <For each={picks()}>{({ track: pick, hz }, i) => (
+                    <button class="secondary pick" aria-pressed={track()?.file === pick.file}
+                      onClick={() => { if (track()?.file !== pick.file) selectTrack(pick.file); }}>
+                      <strong>{i() + 1}. {pick.title}</strong>
+                      <small>{hz < 160 ? "Deep beats" : hz < 500 ? "Low notes" : "Middle notes"} around {hz} Hz</small>
+                    </button>
+                  )}</For>
+                </div>
+              </Show>
+            </section>
             <fieldset class="trackLibrary">
               <legend>Choose a track</legend>
               <For each={genres}>
@@ -934,8 +1001,8 @@ function App() {
             <Show when={step() === 1 && !busy() && !isDemo()}>
               <button class="skipAction" onClick={skipStep}>
                 {saved()
-                  ? "Skip sweep · Use saved measurement"
-                  : "Skip sweep · Use example data"}
+                  ? "Skip test · Use saved measurement"
+                  : "Skip test · Use example data"}
               </button>
               <Show when={saved()}>
                 <p class="savedHint">
@@ -958,7 +1025,7 @@ function App() {
           can hear the test tone before continuing.
         </p>
         <p>
-          The sweep measures your speakers, room, and microphone together. Demo
+          The test measures your speakers, room, and microphone together. Demo
           mode lets you explore the same steps with example data.
         </p>
         <button class="primary" onClick={() => help.close()}>

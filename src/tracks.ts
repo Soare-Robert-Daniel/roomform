@@ -1,3 +1,6 @@
+import energy from "./track-energy.json";
+import { freq } from "./profile";
+
 export const tracks = [
   {
     genre: "Jazz & acoustic",
@@ -148,3 +151,13 @@ export const tracks = [
     cue: "Listen for the long choir sounds behind the little taps. Which ones stand out at your seat?",
   },
 ];
+
+export function listeningPicks(change: readonly number[]) {
+  if (!change.some(v => Math.abs(v) > 0.01)) return [];
+  const spectra: Record<string, number[]> = energy;
+  return tracks.map(track => {
+    const impact = spectra[track.file].map((share, i) => share * Math.abs(1 - 10 ** (change[i] / 10)));
+    const strongest = impact.indexOf(Math.max(...impact));
+    return { track, hz: Math.round(freq(strongest)), score: impact.reduce((a, b) => a + b, 0) };
+  }).sort((a, b) => b.score - a.score).slice(0, 3);
+}

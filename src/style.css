@@ -1114,3 +1114,15 @@ dialog::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+.responsePlot svg .checked {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+.trace.checked i { border-top: 3px dashed var(--ink); }
+.rangeNote .secondary, .rangeNote .trackOptions { margin-top: 10px; }
+.pick { flex-direction: column; align-items: flex-start; text-align: left; }
+.pick[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+.targetChoices + .targetChoices, .hint + .targetChoices { margin-top: 20px; }

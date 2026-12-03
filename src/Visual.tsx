@@ -60,6 +60,7 @@ const hz = (f: number) =>
 export function Curve(props: {
   levels: readonly number[];
   target: readonly number[];
+  checked?: readonly number[];
   estimated: readonly number[];
   demo: boolean;
   q: number;
@@ -92,8 +93,9 @@ export function Curve(props: {
     measured: true,
     target: true,
     prediction: true,
+    checked: true,
   });
-  const traces = ["measured", "target", "prediction"] as const;
+  const traces = ["measured", "target", "prediction", "checked"] as const;
   const predictedChange = createMemo(() => {
     const r = ranges[selected()];
     const shifts = props.estimated.flatMap((v, i) =>
@@ -108,7 +110,7 @@ export function Curve(props: {
       6,
       Math.ceil(
         Math.max(
-          ...[...props.levels, ...props.target, ...props.estimated].map(
+          ...[...props.levels, ...props.target, ...props.estimated, ...(props.checked ?? [])].map(
             Math.abs,
           ),
         ) / 6,
@@ -125,7 +127,7 @@ export function Curve(props: {
         <span>Low sounds on the left · High sounds on the right</span>
       </figcaption>
       <div class="legend" aria-label="Visible curves">
-        <For each={traces}>
+        <For each={traces.filter(key => key !== "checked" || props.checked)}>
           {(key) => (
             <button
               type="button"
@@ -134,7 +136,7 @@ export function Curve(props: {
               onClick={() => setLines({ ...lines(), [key]: !lines()[key] })}
             >
               <i aria-hidden="true" />
-              {key === "prediction"
+              {key === "checked" ? "After changes (measured)" : key === "prediction"
                 ? "After changes (estimate)"
                 : key === "target"
                   ? "Your goal"
@@ -212,6 +214,9 @@ export function Curve(props: {
         <Show when={lines().prediction}>
           <path class="prediction" d={path(props.estimated)} />
         </Show>
+        <Show when={lines().checked && props.checked}>{values =>
+          <path class="checked" d={path(values())} />
+        }</Show>
       </svg>
       <p class="rangePrompt">
         Choose a sound you recognize. Each one is an example of sounds in that

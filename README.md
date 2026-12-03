@@ -10,11 +10,11 @@ Use Node 22.12 or later. Run `npm ci`, then `npm run dev`. Open the URL printed 
 
 1. Place the microphone at your listening position. Turn the speakers down.
 2. Select the input and speak briefly during **Check microphone**. Play the quiet test tone. Confirm you can hear it at a comfortable level.
-3. Start the sweep. Keep the room quiet and the tab active. Stop ends the session audio. The microphone never feeds the speakers.
+3. Choose a rising tone, pink noise, or white noise and start the test. Keep the room quiet and the tab active. Stop ends the session audio. The microphone never feeds the speakers.
 4. Review the relative response and the proposed cuts. Play a bundled track or open a local song to switch between original and corrected playback.
 5. Export the profile as JSON. It contains 81 relative levels at frequencies of 40 × 2^(index/10) Hz and peak filter settings. Demo exports include the source “demo”.
 
-The capture uses one microphone position and the default speaker output. It includes the speaker, room, and microphone response. It cannot measure calibrated sound pressure or correct other apps. Device processing can affect results. Use the same listening position and speaker settings when comparing runs. The latest successful response and sweep correlation are saved on this browser for reuse. Raw microphone audio stays in memory. Skip setup checks to go directly to Measure. Skip the sweep to reuse the saved measurement or explore labeled demo data. No accounts, uploads, or server API.
+The capture uses one microphone position and the selected speaker output. It includes the speaker, room, and microphone response. It cannot measure calibrated sound pressure or correct other apps. Device processing can affect results. Use the same listening position and speaker settings when comparing runs. The latest successful response and sweep correlation are saved on this browser for reuse. Raw microphone audio stays in memory. Skip setup checks to go directly to Measure. Skip the sweep to reuse the saved measurement or explore labeled demo data. No accounts, uploads, or server API.
 
 ## DSP
 
@@ -29,9 +29,9 @@ Run `npm test` with Rust installed. To rebuild the included browser module:
 
 ## Targets and listening tracks
 
-Flat is the default. Gentle tilt falls 0.65 dB per octave. The Harman-style preset combines a 4 dB bass shelf with a mild tilt. Cinema uses a 6 dB bass shelf. These are Roomform interpretations of common loudspeaker target shapes. The dotted line is the goal. The dashed prediction models the playback filters at 48 kHz. A new measurement is needed to verify the acoustic result. Band notes compare average measured levels with the selected target. [Target curve background](https://www.dirac.com/resources/target-curve).
+Flat is the default. Gentle tilt falls 0.65 dB per octave. The Roomform house preset combines a 4 dB bass shelf with a mild tilt. Cinema uses a 6 dB bass shelf. Additional presets reproduce the [HouseCurve B&K and Harman-inspired shapes](https://housecurve.com/docs/tuning/target_curve) relative to 1 kHz and the [REW subwoofer example](https://www.roomeqwizard.com/help/help_en-GB/html/dialogs/housecurvehelp.html). Peak-based EQ cuts individual peaks. Greedy least-squares EQ evaluates overlapping cuts against the full target. The dotted line is the goal. The dashed prediction models the playback filters at 48 kHz. In Optimize, Measure with correction repeats the original test with the selected filters. The second recording appears as a separate trace and exports with the baseline. Band notes compare average measured levels with the selected target. [Target curve background](https://www.dirac.com/resources/target-curve).
 
-The player includes recordings by Kevin MacLeod, distributed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The library includes seven full tracks and 14 locally bundled 45-second excerpts with short fades. Select a track by genre to see its listening cue and source credit. The B setting applies EQ during playback.
+The player includes recordings by Kevin MacLeod, distributed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The library includes seven full tracks and 14 locally bundled 45-second excerpts with short fades. Select a track by genre to see its listening cue and source credit. The B setting applies EQ during playback. Recommended picks rank tracks by estimated power removed by the current filters, using offline spectra of the actual bundled audio. To regenerate the spectra, run the command in scripts/fingerprint.py.
 
 The sweep also includes a quiet tail for a midrange decay estimate at the microphone. Roomform deconvolves the sweep, tapers the response to approximately 250 Hz–4 kHz, and fits the −5 to −25 dB energy decay to estimate a 60 dB decay time. It withholds the estimate when the noise floor, recording length, or fit is insufficient. The saved response and JSON export include the estimate when available. This single-position reading cannot identify a distinct echo.
 
