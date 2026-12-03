@@ -1,6 +1,23 @@
 {
-  "name": "roomform", "private": true, "version": "0.1.0", "type": "module",
-  "scripts": {"dev":"vite","build":"tsc --noEmit && vite build","preview":"vite preview","test":"cargo test --manifest-path dsp/Cargo.toml","dsp":"wasm-pack build dsp --target web --out-dir pkg --release"},
-  "dependencies":{"solid-js":"^1.9.9","effect":"^3.19.0","lucide-solid":"^0.468.0"},
-  "devDependencies":{"typescript":"~5.9.3","vite":"^7.2.0","vite-plugin-solid":"^2.11.0","wasm-pack":"^0.14.0"}
+  "name": "roomform",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "cargo test --manifest-path dsp/Cargo.toml",
+    "dsp": "cargo build --locked --manifest-path dsp/Cargo.toml --release --target wasm32-unknown-unknown && wasm-bindgen dsp/target/wasm32-unknown-unknown/release/roomform_dsp.wasm --target web --out-dir dsp/pkg"
+  },
+  "dependencies": {
+    "effect": "^3.19.0",
+    "lucide-solid": "^0.468.0",
+    "solid-js": "^1.9.9"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0",
+    "vite-plugin-solid": "^2.11.0"
+  }
 }
