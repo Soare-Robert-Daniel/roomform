@@ -10,44 +10,49 @@ import { freq } from "./profile";
 
 const ranges = [
   {
-    name: "Bass",
+    name: "Deep thumps",
+    short: "Thump",
     lo: 40,
     hi: 160,
-    high: "Kick drums and bass notes may sound heavy or boomy.",
-    low: "Kick drums may lack weight and bass lines may sound thin.",
-    cue: "Listen for the weight of kick drums and bass notes.",
+    high: "The low thump of a drum may cover up the next beat.",
+    low: "You may hear the click of a drumstick more clearly than the low thump that follows.",
+    cue: "Tap your foot along with the low drumbeat in a song.",
   },
   {
-    name: "Low mids",
+    name: "Low hums",
+    short: "Hum",
     lo: 160,
     hi: 500,
-    high: "Piano chords and voices may sound thick or boxy.",
-    low: "Voices and acoustic guitars may lose some body.",
-    cue: "Listen for the body of piano chords and voices.",
+    high: "The low hum in a deep voice may stand out more than the words.",
+    low: "A deep voice may sound smaller, as if you were hearing it through a phone.",
+    cue: "Hum a low note with your mouth closed. Listen for that same sound underneath a singer’s words.",
   },
   {
-    name: "Mids",
+    name: "Sing-along notes",
+    short: "Tune",
     lo: 500,
     hi: 2000,
-    high: "Vocals and guitars may stand farther forward in the mix.",
-    low: "Vocals and guitars may feel farther away.",
-    cue: "Listen for how clearly vocals and guitar melodies stand out.",
+    high: "The tune a singer carries may stand out over the rest of the song.",
+    low: "A singer’s tune may be harder to pick out behind the instruments.",
+    cue: "Pick a familiar chorus. Listen for the part of the singer’s voice you would sing along with.",
   },
   {
-    name: "Presence",
+    name: "Claps and taps",
+    short: "Clap",
     lo: 2000,
     hi: 5000,
-    high: "Consonants and snare attacks may sound sharp.",
-    low: "Consonants and snare attacks may sound soft.",
-    cue: "Listen to the attack of a snare and the edges of words.",
+    high: "The first crack of a handclap may jump out over the music.",
+    low: "A handclap may sound more like a soft pat.",
+    cue: "Listen for the sharp start of a handclap or the tap of a stick on a drum.",
   },
   {
-    name: "Treble",
+    name: "Hiss and sparkle",
+    short: "Hiss",
     lo: 5000,
     hi: 10241,
-    high: "Cymbals and vocal sibilance may sound bright or splashy.",
-    low: "Cymbals may lose shimmer and upper harmonics may sound dull.",
-    cue: "Listen for shimmer in cymbals and the texture of high notes.",
+    high: "The “s” in a word like “sun” may hiss loudly, or a shaken tambourine may sound piercing.",
+    low: "A shaker may sound muffled, as if someone had wrapped it in cloth.",
+    cue: "Say “sun” slowly. Listen for that airy “sss” sound in a voice or a shaking tambourine.",
   },
 ];
 const hz = (f: number) =>
@@ -116,8 +121,8 @@ export function Curve(props: {
   return (
     <figure class="responsePlot" ref={figure}>
       <figcaption>
-        <h2>Room response</h2>
-        <span>Level (dB) · Frequency (Hz)</span>
+        <h2>How your room sounds</h2>
+        <span>Low sounds on the left · High sounds on the right</span>
       </figcaption>
       <div class="legend" aria-label="Visible curves">
         <For each={traces}>
@@ -130,12 +135,12 @@ export function Curve(props: {
             >
               <i aria-hidden="true" />
               {key === "prediction"
-                ? "Predicted EQ"
+                ? "After changes (estimate)"
                 : key === "target"
-                  ? "Target"
+                  ? "Your goal"
                   : props.demo
                     ? "Example"
-                    : "Measured"}
+                    : "Before changes"}
             </button>
           )}
         </For>
@@ -163,9 +168,7 @@ export function Curve(props: {
                 y="9"
                 text-anchor="middle"
               >
-                {width() < 440
-                  ? ["Bass", "Low mid", "Mids", "Pres.", "Treble"][i()]
-                  : r.name}
+                {r.short}
               </text>
               <rect
                 x={x(r.lo) + 1}
@@ -211,7 +214,8 @@ export function Curve(props: {
         </Show>
       </svg>
       <p class="rangePrompt">
-        Select a frequency range to see what to listen for.
+        Choose a sound you recognize. Each one is an example of sounds in that
+        part of the chart.
       </p>
       <div class="rangePick" aria-label="Inspect frequency range">
         <For each={ranges}>
@@ -227,26 +231,31 @@ export function Curve(props: {
       </div>
       <div class="rangeNote">
         <h3>{range().name}</h3>
-        <strong>
-          {hz(range().lo)}–{hz(range().hi)} Hz · {Math.abs(diff()).toFixed(1)}{" "}
-          dB {diff() >= 0 ? "above" : "below"} target on average
-        </strong>
         <p>
           {diff() >= 2
             ? range().high
             : diff() <= -2
               ? range().low
-              : "Close to target in this range. " + range().cue}
+              : range().cue}
         </p>
         <p class="deltaNote">
+          {Math.abs(diff()) < 2
+            ? "These sounds are close to the balance you chose."
+            : diff() > 0
+              ? "These sounds are stronger than the balance you chose."
+              : "These sounds are softer than the balance you chose."}{" "}
           {Math.abs(predictedChange()) < 0.05
-            ? "The current filters leave this range essentially unchanged."
-            : "With Q " +
-              props.q +
-              ", EQ lowers this range by " +
-              Math.abs(predictedChange()).toFixed(1) +
-              " dB on average."}
+            ? "Your settings leave them at about the same level."
+            : "Your settings should make them quieter."}
         </p>
+        <details class="bandDetails">
+          <summary>See the numbers</summary>
+          <p>
+            {hz(range().lo)}–{hz(range().hi)} Hz · {Math.abs(diff()).toFixed(1)}{" "}
+            dB {diff() >= 0 ? "above" : "below"} your goal on average. Estimated
+            change: {predictedChange().toFixed(1)} dB at Q {props.q}.
+          </p>
+        </details>
       </div>
     </figure>
   );

@@ -42,13 +42,13 @@ const tracks = [
   {
     file: "local-forecast",
     title: "Local Forecast",
-    cue: "Follow the bass line under the piano. Does each note have a distinct attack?",
+    cue: "Listen to the low notes behind the piano. Can you hear where one note ends and the next begins?",
     isrc: "USUAN1300010",
   },
   {
     file: "carefree",
     title: "Carefree",
-    cue: "Listen for the body of the ukulele and the short, bright marimba notes.",
+    cue: "Listen for the strummed strings and the short notes that sound like someone tapping blocks of wood.",
     isrc: "USUAN1400037",
   },
 ];
@@ -58,14 +58,14 @@ const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
 const titles = [
   "Check your setup",
   "Measure your room",
-  "Review your EQ",
+  "Adjust your sound",
   "Compare playback",
   "Export your profile",
 ];
 const descriptions = [
   "Check your microphone and speakers, or skip if you already checked this setup.",
   "Place the microphone at ear height. Keep the room quiet while the sweep plays.",
-  "Choose the balance you want, then compare it with your room response.",
+  "Choose how you want music to sound. The chart shows which sounds your settings would turn down.",
   "Play a track and switch between original and corrected sound during the same passage.",
   "Take your response curve and filter settings with you.",
 ];
@@ -291,11 +291,11 @@ function App() {
     unlock(1);
   }
   function advance() {
-    if(step()===1){
+    if (step() === 1) {
       openMeasurement();
       void run("sweep");
     } else {
-      if(step()===0)setSkippedSetup(false);
+      if (step() === 0) setSkippedSetup(false);
       next();
     }
   }
@@ -548,11 +548,11 @@ function App() {
             <div class="sweepSpec">
               <Radio />
               <div>
-                <strong>
-                  Room sound test
-                </strong>
+                <strong>Room sound test</strong>
                 <small>
-                  Turn your speakers down. A tone slides from low to high for four seconds. Stay quiet for a moment afterward so the microphone can hear the sound fade.
+                  Turn your speakers down. A tone slides from low to high for
+                  four seconds. Stay quiet for a moment afterward so the
+                  microphone can hear the sound fade.
                 </small>
               </div>
             </div>
@@ -560,7 +560,7 @@ function App() {
           <Show when={step() === 2 || step() === 4}>
             <Show when={step() === 2}>
               <fieldset class="targetChoices">
-                <legend>Target curve</legend>
+                <legend>How do you like your music?</legend>
                 <For each={targets}>
                   {(t) => (
                     <label class="targetOption">
@@ -584,7 +584,7 @@ function App() {
               <fieldset class="limits">
                 <legend>Correction settings</legend>
                 <label>
-                  Max. cut
+                  How much quieter?
                   <select
                     value={settings().maxCut}
                     onChange={(e) =>
@@ -598,10 +598,12 @@ function App() {
                       {(n) => <option value={n}>{n} dB</option>}
                     </For>
                   </select>
-                  <small>Limits how much each peak can be turned down.</small>
+                  <small>
+                    Sets the most one loud spot can be turned down. Start small.
+                  </small>
                 </label>
                 <label>
-                  Filter width (Q)
+                  How wide a change? (Q)
                   <select
                     value={settings().q}
                     onChange={(e) =>
@@ -616,12 +618,12 @@ function App() {
                     </For>
                   </select>
                   <small>
-                    Lower Q spreads the cut. Higher Q focuses it around one
-                    peak.
+                    A small number turns down nearby notes too. A large number
+                    focuses on a smaller group of notes.
                   </small>
                 </label>
                 <label>
-                  Max. frequency
+                  How high to adjust?
                   <select
                     value={settings().maxHz}
                     onChange={(e) =>
@@ -636,14 +638,14 @@ function App() {
                     </For>
                   </select>
                   <small>
-                    Only peaks centered at or below this frequency can get a
-                    filter.
+                    A low number keeps the focus on deep sounds. Raise it to
+                    include higher notes.
                   </small>
                 </label>
               </fieldset>
               <p class="hint">
-                The prediction updates as you adjust up to three cuts. Dips are
-                left alone.
+                The app can turn down up to three loud spots. Watch the
+                estimated line change as you try different settings.
               </p>
             </Show>
             <Curve
@@ -655,10 +657,9 @@ function App() {
             />
             <Show when={correlation() !== null}>
               <p class="hint">
-                Peak sweep correlation: {correlation()?.toFixed(2)} / 1.00. A
-                higher value means the microphone picked up a closer match to
-                the original sweep. This describes the recording quality and
-                stays fixed when you adjust EQ.
+                Test sound match: {correlation()?.toFixed(2)} out of 1. A higher
+                number means the microphone heard something closer to the tone
+                the speakers played.
               </p>
             </Show>
             <section class="rangeNote">
@@ -668,26 +669,26 @@ function App() {
                 fallback={
                   <p>
                     {isDemo()
-                      ? "Run a room sweep to estimate reverberation at your seat."
-                      : "No reliable decay estimate is available. If you repeat the sweep, keep the room quiet until it finishes."}
+                      ? "Measure your room to hear how long sound hangs in the air at your seat."
+                      : "The recording could not tell us how quickly the sound faded. Try the test again and keep the room quiet until it finishes."}
                   </p>
                 }
               >
                 <strong>
-                  {decay()?.toFixed(2)} seconds · estimated midrange decay
+                  {decay()?.toFixed(2)} seconds · estimated fade time
                 </strong>
                 <p>
-                  This estimates how long reflected sound takes to fade by 60 dB
-                  at your seat. Longer tails can let one syllable or drum hit
-                  overlap the next. A distinct repeated sound is a separate
-                  echo.
+                  Imagine a clap in an empty hallway. This estimates how long
+                  the lingering sound takes to grow much quieter at your seat (a
+                  60 dB drop). If it lasts a long time, one word can run into
+                  the next.
                 </p>
               </Show>
             </section>
-            <h2 class="filterTitle">EQ filters</h2>
+            <h2 class="filterTitle">Notes the app turns down</h2>
             <For
               each={bands()}
-              fallback={<p>No bass peaks met the correction threshold.</p>}
+              fallback={<p>No low notes stood out enough to turn down.</p>}
             >
               {(b) => (
                 <div class="band">
@@ -832,19 +833,26 @@ function App() {
                 Skip setup checks
               </button>
             </Show>
-            <Show when={step()>=2 && (isDemo() || reused())}>
-              <button class="secondary" onClick={openMeasurement}>Measure my room</button>
+            <Show when={step() >= 2 && (isDemo() || reused())}>
+              <button class="secondary" onClick={openMeasurement}>
+                Measure my room
+              </button>
             </Show>
-            <Show when={step()===1 && isDemo() && !busy()}>
-              <button class="skipAction" onClick={skipStep}>Load example response</button>
+            <Show when={step() === 1 && isDemo() && !busy()}>
+              <button class="skipAction" onClick={skipStep}>
+                Load example response
+              </button>
             </Show>
             <Show when={step() === 1 && !busy() && !isDemo()}>
               <button class="skipAction" onClick={skipStep}>
-                {saved() ? "Skip sweep · Use saved measurement" : "Skip sweep · Use example data"}
+                {saved()
+                  ? "Skip sweep · Use saved measurement"
+                  : "Skip sweep · Use example data"}
               </button>
               <Show when={saved()}>
                 <p class="savedHint">
-                  Last measured {saved()?.date}. Reuse it for the same room and speaker setup.
+                  Last measured {saved()?.date}. Reuse it for the same room and
+                  speaker setup.
                 </p>
               </Show>
             </Show>
