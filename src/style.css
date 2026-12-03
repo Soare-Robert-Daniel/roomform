@@ -847,10 +847,6 @@ kbd.onAccent {
   font-weight: 600;
   color: var(--lcd-ink);
 }
-.demoSpec {
-  font-size: 12px;
-  color: var(--scope-muted);
-}
 .demoWave {
   display: block;
   margin: 12px 0 10px;
@@ -2852,4 +2848,52 @@ dialog > p {
   font-size: 12px;
   line-height: 1.35;
   color: var(--muted);
+}
+
+/* Setup: say what Continue is waiting for. */
+.actionsHint {
+  margin-left: auto;
+}
+.actionsHint + .primary {
+  margin-left: 0;
+}
+/* Demo: the way out to a real measurement sits after the result, not above it. */
+.remeasure.end {
+  max-width: none;
+  margin-top: 20px;
+  justify-content: space-between;
+}
+/* One column: Target and Correction style sit right under the chart they change. */
+@media (max-width: 959px) {
+  .mainColumn {
+    display: contents;
+  }
+  .controls {
+    order: 1;
+  }
+  .eq {
+    order: 2;
+  }
+}
+/* Touch: 44px targets. */
+@media (hover: none), (max-width: 720px) {
+  .stepper button,
+  .trace {
+    min-height: 44px;
+  }
+  .ranges,
+  .rangeUnit,
+  .ranges button {
+    height: 44px;
+  }
+  .ranges button {
+    font-size: 10.5px;
+    letter-spacing: 0;
+  }
+  .scrub {
+    height: 44px;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
 }

@@ -644,6 +644,13 @@ function App() {
     setSettings({ ...defaults });
     setTrims(eqBands.map(() => 0));
     setReused(false);
+    // The demo has nothing to set up or measure, so it opens on the result.
+    if (isDemo()) {
+      setLevels([...demo]);
+      setDetail(demoDetail);
+      unlock(2);
+      navigate(2);
+    }
   }
   async function run(kind: "mic" | "tone" | "sweep" | "verify") {
     stop();
@@ -803,9 +810,7 @@ function App() {
       openDemo: () => {
         requireStep(0);
         if (levels().length) throw Error("A response is already loaded.");
-        if (!isDemo()) mode();
-        next();
-        skipStep();
+        mode();
       },
       chooseTarget: (target) => {
         requireStep(2);
@@ -901,6 +906,21 @@ function App() {
       visual={<TargetSpark id={t.id} />}
     />
   );
+  const StyleChoice = (a: (typeof algorithms)[number], i: number) => (
+    <Choice
+      group="algorithm"
+      value={a.id}
+      checked={settings().algorithm === a.id}
+      onPick={() => setSettings({ ...settings(), algorithm: a.id })}
+      title={a.name}
+      detail={a.use}
+      technical={a.technical}
+      meta={(() => {
+        const r = styleResults()[i];
+        return r.length ? r.length + (r.length === 1 ? " cut · " : " cuts · ") + gain(Math.min(...r.map((b) => b.gain))) : "No cuts";
+      })()}
+    />
+  );
   const Meter = () => {
     const active = () => level() > -100;
     const clamped = () => Math.max(-60, Math.min(0, active() ? level() : -60));
@@ -979,6 +999,9 @@ function App() {
         <button class="tertiary" onClick={skipStep}>
           <SkipForward size={16} /> Skip setup checks
         </button>
+        <p class="hint actionsHint">
+          {!name() ? "Check the microphone" : !tone() ? "Play the test tone" : "Confirm you heard the tone"} to continue.
+        </p>
       </Show>
       <Show when={step() === 1 && !busy()}>
         <button class="tertiary" onClick={isDemo() ? mode : skipStep}>
@@ -1156,9 +1179,7 @@ function App() {
         <Show when={step() === 0 && isDemo()}>
           <section class="demoPlate" aria-label="Demo session overview">
             <div class="demoPlateHead">
-              <span class="demoTag"><FlaskConical size={14} /> Example session</span>
-              <span class="num demoSpec">40 Hz – 10.2 kHz · 81 bands</span>
-            </div>
+              <span class="demoTag"><FlaskConical size={14} /> Example session</span>            </div>
             <p class="demoPlateNote">
               Hardware checks are bypassed in demo mode. Continue to inspect a typical small-room bass resonance and audition live parametric EQ cuts on music.
             </p>
@@ -1167,9 +1188,7 @@ function App() {
         <Show when={step() === 1 && isDemo()}>
           <section class="demoPlate" aria-label="Example room response preview">
             <div class="demoPlateHead">
-              <span class="demoTag"><FlaskConical size={14} /> Example room capture</span>
-              <span class="num demoSpec">40 Hz – 10.2 kHz · 81 bands</span>
-            </div>
+              <span class="demoTag"><FlaskConical size={14} /> Example room capture</span>            </div>
             <svg class="demoWave" viewBox="0 0 680 72" width="100%" height="72" preserveAspectRatio="none" aria-hidden="true">
               <line x1="14" x2="666" y1="36" y2="36" class="demoZero" />
               <path d={demoSilhouette} class="demoTrace" />
@@ -1227,17 +1246,16 @@ function App() {
                 </Show>
               </p>
             </div>
-            <div class="remeasure">
-              <p class="remeasureDesc">
-                {isDemo()
-                  ? "Exits the example room and starts at Setup to check your mic and speakers before measuring."
-                  : "Returns to Measure to record a new baseline without cuts. Your current curve, target and settings stay until a new measurement finishes."}
-              </p>
-              <button class="measureAction" onClick={measureRoom}>
-                <Radio size={16} />
-                {isDemo() ? "Measure my room" : "Measure again"}
-              </button>
-            </div>
+            <Show when={!isDemo()}>
+              <div class="remeasure">
+                <p class="remeasureDesc">
+                  Returns to Measure to record a new baseline without cuts. Your current curve, target and settings stay until a new measurement finishes.
+                </p>
+                <button class="measureAction" onClick={measureRoom}>
+                  <Radio size={16} /> Measure again
+                </button>
+              </div>
+            </Show>
           </div>
           <div class="bench">
             <div class="mainColumn">
@@ -1511,24 +1529,15 @@ function App() {
                 </header>
                 <fieldset class="sideList" disabled={!!busy()}>
                   <legend class="visuallyHidden">How Roomform chooses the cuts</legend>
-                  <For each={algorithms}>
-                    {(a, i) => (
-                      <Choice
-                        group="algorithm"
-                        value={a.id}
-                        checked={settings().algorithm === a.id}
-                        onPick={() => setSettings({ ...settings(), algorithm: a.id })}
-                        title={a.name}
-                        detail={a.use}
-                        technical={a.technical}
-                        meta={(() => {
-                          const r = styleResults()[i()];
-                          return r.length ? r.length + (r.length === 1 ? " cut · " : " cuts · ") + gain(Math.min(...r.map((b) => b.gain))) : "No cuts";
-                        })()}
-                      />
-                    )}
-                  </For>
+                  {StyleChoice(algorithms[0], 0)}
                 </fieldset>
+                <details class="sideMore" open={settings().algorithm !== algorithms[0].id}>
+                  <summary>Other styles <span class="count">{algorithms.length - 1}</span></summary>
+                  <fieldset class="sideList" disabled={!!busy()}>
+                    <legend class="visuallyHidden">Other correction styles</legend>
+                    <For each={algorithms.slice(1)}>{(a, i) => StyleChoice(a, i() + 1)}</For>
+                  </fieldset>
+                </details>
                 <details class="sideMore">
                   <summary>
                     Limits{" "}
@@ -1573,6 +1582,16 @@ function App() {
               </section>
             </aside>
           </div>
+          <Show when={isDemo()}>
+            <div class="remeasure end">
+              <p class="remeasureDesc">
+                This was an example room. To correct yours, start at Setup to check your mic and speakers.
+              </p>
+              <button class="measureAction" onClick={measureRoom}>
+                <Radio size={16} /> Measure my room
+              </button>
+            </div>
+          </Show>
         </Show>
         <Show when={error() && !errorAt()}>
           <div role="alert" class="error">{error()}</div>
