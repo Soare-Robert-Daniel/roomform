@@ -427,14 +427,35 @@ footer {
 .upload svg {
   color: var(--accent);
 }
-audio {
-  width: 100%;
-  margin-top: 14px;
+.playbackDock {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  background: var(--page);
+  border-block: 1px solid var(--line);
+}
+.playingTitle {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playbackDock audio { width: 100%; min-width: 0; height: 44px; }
+.trackLibrary label { scroll-margin-block-start: 112px; }
+@media (max-width: 660px) {
+  .playbackDock { grid-template-columns: minmax(0, 1fr); }
+  .playbackDock .ab button { flex: 1; }
+  .trackLibrary label { scroll-margin-block-start: 160px; }
 }
 .ab {
   display: flex;
   gap: 8px;
-  margin: 14px 0;
+  margin: 0;
 }
 .ab button[aria-pressed="true"] {
   color: var(--accent);

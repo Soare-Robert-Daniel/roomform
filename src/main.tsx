@@ -687,6 +687,48 @@ function App() {
             </For>
           </Show>
           <Show when={step() === 3}>
+            <section class="playbackDock" aria-label="Playback controls">
+              <strong class="playingTitle">{track()?.title || fileName()}</strong>
+              <audio
+                ref={audio}
+                hidden={!url()}
+                src={url() || undefined}
+                controls
+                preload="metadata"
+                onError={() => {
+                  if (url())
+                    setError(
+                      "This file could not be played. Try a WAV or MP3 file.",
+                    );
+                }}
+                onPlay={async () => {
+                  try {
+                    playback ??= player(audio, bands());
+                    await playback.resume();
+                    playback.apply(applied());
+                  } catch {
+                    audio.pause();
+                    setError("Audio playback could not start. Try another file.");
+                  }
+                }}
+              />
+              <div class="ab">
+                <For each={["A · Original", "B · Corrected"]}>
+                  {(s, i) => (
+                    <button
+                      disabled={!url()}
+                      aria-pressed={applied() === !!i()}
+                      onClick={() => apply(!!i())}
+                    >
+                      {s}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </section>
+            <Show when={track()}>
+              {(t) => <p class="listenCue">{t().cue}</p>}
+            </Show>
             <fieldset class="trackLibrary">
               <legend>Choose a track</legend>
               <For each={genres}>
@@ -713,45 +755,6 @@ function App() {
                 )}
               </For>
             </fieldset>
-            <Show when={track()}>
-              {(t) => <p class="listenCue">{t().cue}</p>}
-            </Show>
-            <audio
-              ref={audio}
-              hidden={!url()}
-              src={url() || undefined}
-              controls
-              preload="metadata"
-              onError={() => {
-                if (url())
-                  setError(
-                    "This file could not be played. Try a WAV or MP3 file.",
-                  );
-              }}
-              onPlay={async () => {
-                try {
-                  playback ??= player(audio, bands());
-                  await playback.resume();
-                  playback.apply(applied());
-                } catch {
-                  audio.pause();
-                  setError("Audio playback could not start. Try another file.");
-                }
-              }}
-            />
-            <div class="ab">
-              <For each={["A · Original", "B · Corrected"]}>
-                {(s, i) => (
-                  <button
-                    disabled={!url()}
-                    aria-pressed={applied() === !!i()}
-                    onClick={() => apply(!!i())}
-                  >
-                    {s}
-                  </button>
-                )}
-              </For>
-            </div>
             <Show when={track()}>
               {(t) => (
                 <p class="musicCredit">
