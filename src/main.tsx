@@ -269,14 +269,11 @@ function App() {
                   aria-current={step() === i() ? "step" : undefined}
                   onClick={() => navigate(i())}
                 >
-                  <span class="stepNum">
-                    {unlocked() > i() ? (
-                      <Check size={15} />
-                    ) : (
-                      String(i() + 1).padStart(2, "0")
-                    )}
-                  </span>
-                  {s}
+                  <span class="stepNum">{i() + 1}</span>
+                  <span class="stepLabel">{s}</span>
+                  <Show when={unlocked() > i() && step() !== i()}>
+                    <Check class="stepCheck" size={14} aria-label="Completed" />
+                  </Show>
                 </button>
               )}
             </For>

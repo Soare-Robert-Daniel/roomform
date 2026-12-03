@@ -451,6 +451,76 @@ dialog p {
 dialog::backdrop {
   background: #151618a8;
 }
+.stepCheck {
+  display: none;
+}
+@media (min-width: 801px) {
+  .rail {
+    --marker: 30px;
+    --indent: 12px;
+    --row: 54px;
+  }
+  .rail h2 {
+    margin: 4px 0 15px;
+    padding-left: calc(var(--marker) + var(--indent));
+  }
+  .rail nav {
+    gap: 0;
+  }
+  .rail nav button {
+    display: grid;
+    grid-template-columns: var(--marker) minmax(0, 1fr) 16px;
+    column-gap: var(--indent);
+    height: var(--row);
+    position: relative;
+    align-items: center;
+    padding: 0 6px 0 0;
+    background: transparent;
+  }
+  .rail nav button:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--marker) / 2 - 0.5px);
+    top: calc(50% + var(--marker) / 2 + 3px);
+    height: calc(var(--row) - var(--marker) - 6px);
+    width: 1px;
+    background: var(--line);
+  }
+  .rail .stepNum {
+    width: var(--marker);
+    height: var(--marker);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font:
+      550 13px/1 ui-monospace,
+      monospace;
+    font-variant-numeric: tabular-nums;
+    background: var(--field);
+  }
+  .rail .active .stepNum {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .rail .done:not(.active) .stepNum {
+    background: var(--soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .rail .done::after {
+    background: var(--accent);
+  }
+  .rail .stepCheck {
+    display: block;
+    color: var(--accent);
+  }
+  .rail nav button:enabled:hover .stepLabel {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
 @media (max-width: 800px) {
   main {
     display: block;
