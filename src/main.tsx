@@ -402,13 +402,11 @@ function App() {
               ? "Explore the calibration steps with an example room. No microphone is needed."
               : descriptions[step()]}
           </p>
-          <Show when={step() < 2 && !busy() && !(isDemo() && step() === 1)}>
+          <Show when={step() === 1 && !busy() && !isDemo()}>
             <button class="skipStep" onClick={skipStep}>
-              {step() === 0
-                ? "Skip setup checks"
-                : saved()
-                  ? "Skip sweep · Use saved measurement"
-                  : "Skip sweep · Use example data"}{" "}
+              {saved()
+                ? "Skip sweep · Use saved measurement"
+                : "Skip sweep · Use example data"}{" "}
               <ArrowRight size={14} />
             </button>
             <Show when={step() === 1 && saved()}>
@@ -805,6 +803,11 @@ function App() {
                 <Square size={14} /> Stop
               </button>
               <small role="status">{busy()}</small>
+            </Show>
+            <Show when={step() === 0 && !ready() && !busy()}>
+              <button class="skipSetup" onClick={skipStep}>
+                Skip setup checks
+              </button>
             </Show>
           </div>
           <footer>

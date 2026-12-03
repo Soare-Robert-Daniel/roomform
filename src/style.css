@@ -1016,3 +1016,20 @@ dialog::backdrop {
     font-size: 13px;
   }
 }
+
+.skipSetup {
+  min-height: 44px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px 12px;
+}
+.skipSetup:hover {
+  color: var(--accent);
+}
+@media (max-width: 560px) {
+  .actions .skipSetup {
+    width: 100%;
+    margin-top: -6px;
+  }
+}
