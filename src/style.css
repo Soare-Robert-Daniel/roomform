@@ -693,3 +693,155 @@ dialog::backdrop {
     display: grid;
   }
 }
+:root {
+  --prediction: #0b7968;
+}
+:root[data-theme="dark"] {
+  --prediction: #7ee1c2;
+}
+.controlLabel,
+.limits legend,
+.filterTitle,
+.responsePlot h2 {
+  display: block;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+.limits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  margin: 20px 0 0;
+}
+.limits label {
+  font-size: 14px;
+  color: var(--muted);
+}
+.limits select {
+  margin-top: 4px;
+}
+.responsePlot {
+  margin: 24px 0 12px;
+  border-block: 1px solid var(--line);
+  padding-block: 16px;
+  min-width: 0;
+}
+.responsePlot figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.responsePlot figcaption span,
+.legend,
+.rangeNote p,
+.musicCredit {
+  font-size: 14px;
+  color: var(--muted);
+}
+.responsePlot svg {
+  display: block;
+}
+.responsePlot svg path {
+  fill: none;
+  stroke-width: 2;
+}
+.responsePlot svg text {
+  font:
+    12px "Atkinson Hyperlegible Next Variable",
+    sans-serif;
+  fill: var(--muted);
+}
+.legend,
+.rangePick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.legend span::before {
+  content: "";
+  display: inline-block;
+  width: 17px;
+  border-top: 3px solid var(--accent);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.legend span:nth-child(2)::before {
+  border-top: 3px dotted var(--ink);
+}
+.legend span:nth-child(3)::before {
+  border-top: 3px dashed var(--prediction);
+}
+.rangePick {
+  gap: 4px;
+}
+.rangePick button {
+  min-height: 44px;
+  padding: 6px 9px;
+  border-radius: 4px;
+}
+.rangePick button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.rangeNote {
+  margin-top: 10px;
+}
+.rangeNote strong {
+  font-size: 15px;
+}
+.filterTitle {
+  margin-block: 18px 6px;
+}
+.listenCue {
+  margin: 10px 0;
+  color: var(--muted);
+}
+.musicCredit a {
+  color: inherit;
+}
+.localTrack {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.localTrack svg {
+  width: 16px;
+}
+.localTrack input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.localTrack:focus-within {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 460px) {
+  .limits {
+    gap: 6px;
+  }
+  .limits label {
+    font-size: 13px;
+  }
+  .limits select {
+    padding-inline: 6px;
+  }
+  .rangePick {
+    gap: 0;
+  }
+  .rangePick button {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+}

@@ -1,5 +1,12 @@
 import { render } from "solid-js/web";
-import { createSignal, For, Show, onMount, onCleanup } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  onMount,
+  onCleanup,
+} from "solid-js";
 import { Schema } from "effect";
 import {
   AudioLines,
@@ -16,13 +23,38 @@ import {
   Square,
   Download,
   FileAudio,
-  Activity,
 } from "lucide-solid";
 import { capture, testTone, player } from "./audio";
-import { demo, freq, optimize, Profile, type Band } from "./profile";
+import {
+  demo,
+  freq,
+  optimize,
+  Profile,
+  defaults,
+  targets,
+  targetLevels,
+  predicted,
+  type TargetId,
+} from "./profile";
 import { Curve } from "./Visual";
 import "./style.css";
 
+const tracks = [
+  {
+    file: "local-forecast",
+    title: "Local Forecast",
+    cue: "Follow the bass line under the piano. Does each note have a distinct attack?",
+    isrc: "USUAN1300010",
+  },
+  {
+    file: "carefree",
+    title: "Carefree",
+    cue: "Listen for the body of the ukulele and the short, bright marimba notes.",
+    isrc: "USUAN1400037",
+  },
+];
+const trackUrl = (file: string) =>
+  import.meta.env.BASE_URL + "music/" + file + ".mp3";
 const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
 const titles = [
   "Check your setup",
@@ -34,8 +66,8 @@ const titles = [
 const descriptions = [
   "Complete both checks before measuring: check your microphone input and confirm you can hear your speakers.",
   "Place the microphone at ear height. Keep the room quiet while the sweep plays.",
-  "Review gentle cuts for the strongest bass peaks at your listening position.",
-  "Play a familiar track and switch the correction on and off as it plays.",
+  "Choose the balance you want, then compare it with your room response.",
+  "Play a track and switch between original and corrected sound during the same passage.",
   "Take your response curve and filter settings with you.",
 ];
 function App() {
@@ -81,7 +113,11 @@ function App() {
     [error, setError] = createSignal(""),
     [level, setLevel] = createSignal(-100);
   const [levels, setLevels] = createSignal<number[]>([]),
-    [bands, setBands] = createSignal<Band[]>([]);
+    [settings, setSettings] = createSignal({ ...defaults }),
+    [correlation, setCorrelation] = createSignal<number | null>(null);
+  const target = createMemo(() => targetLevels(settings().target));
+  const bands = createMemo(() => optimize(levels(), target(), settings()));
+  const estimated = createMemo(() => predicted(levels(), bands()));
   const [url, setUrl] = createSignal(""),
     [fileName, setFileName] = createSignal(""),
     [applied, setApplied] = createSignal(false);
@@ -110,7 +146,7 @@ function App() {
     audio?.pause();
     void playback?.close();
     playback = undefined;
-    if (url()) URL.revokeObjectURL(url());
+    if (url().startsWith("blob:")) URL.revokeObjectURL(url());
     setUrl("");
     setFileName("");
     setApplied(false);
@@ -121,9 +157,11 @@ function App() {
     window.removeEventListener("pagehide", stop);
   });
   function navigate(i: number) {
+    if (i === 3 && step() === 3) return;
     stop();
     clearPlayer();
     setError("");
+    if (i === 3) setUrl(trackUrl(tracks[0].file));
     setStep(i);
     window.scrollTo(0, 0);
   }
@@ -140,7 +178,8 @@ function App() {
     setHeard(false);
     setName("");
     setLevels([]);
-    setBands([]);
+    setCorrelation(null);
+    setSettings({ ...defaults });
   }
   async function run(kind: "mic" | "tone" | "sweep") {
     stop();
@@ -170,7 +209,7 @@ function App() {
           await refresh().catch(() => {});
         } else {
           setLevels(result.levels);
-          setBands(optimize(result.levels));
+          setCorrelation(result.correlation);
           next();
         }
       }
@@ -189,7 +228,7 @@ function App() {
     if (step() === 1) {
       if (isDemo()) {
         setLevels([...demo]);
-        setBands(optimize(demo));
+
         next();
       } else void run("sweep");
     } else next();
@@ -197,10 +236,18 @@ function App() {
   function loadFile(file?: File) {
     if (!file) return;
     audio?.pause();
-    if (url()) URL.revokeObjectURL(url());
+    if (url().startsWith("blob:")) URL.revokeObjectURL(url());
     setFileName(file.name);
     setUrl(URL.createObjectURL(file));
     setError("");
+  }
+  const track = () => tracks.find((t) => url() === trackUrl(t.file));
+  function selectTrack(file: string) {
+    audio?.pause();
+    if (url().startsWith("blob:")) URL.revokeObjectURL(url());
+    setFileName("");
+    setError("");
+    setUrl(trackUrl(file));
   }
   function apply(on: boolean) {
     setApplied(on);
@@ -208,7 +255,10 @@ function App() {
   }
   function exportFile() {
     const profile = Schema.decodeUnknownSync(Profile)({
-      version: 1,
+      version: 2,
+      settings: settings(),
+      targetLevels: target(),
+      peakSweepCorrelation: correlation(),
       source: isDemo() ? "demo" : "measurement",
       frequenciesHz: levels().map((_, i) => freq(i)),
       levels: levels(),
@@ -431,12 +481,102 @@ function App() {
             </div>
           </Show>
           <Show when={step() === 2 || step() === 4}>
-            <div class="chartHead">
-              <Activity size={15} />
-              {isDemo() ? "Example response" : "Measured response"}{" "}
-              <small>RELATIVE dB</small>
-            </div>
-            <Curve levels={levels()} />
+            <Show when={step() === 2}>
+              <label class="controlLabel" for="target">
+                Target curve
+              </label>
+              <select
+                id="target"
+                value={settings().target}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings(),
+                    target: e.currentTarget.value as TargetId,
+                  })
+                }
+              >
+                <For each={targets}>
+                  {(t) => (
+                    <option value={t.id}>
+                      {t.name}
+                    </option>
+                  )}
+                </For>
+              </select>
+              <p class="hint">
+                {targets.find((t) => t.id === settings().target)?.use} Roomform
+                cuts peaks above the target and leaves dips alone.
+              </p>
+              <fieldset class="limits">
+                <legend>Correction settings</legend>
+                <label>
+                  Max. cut
+                  <select
+                    value={settings().maxCut}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings(),
+                        maxCut: Number(e.currentTarget.value),
+                      })
+                    }
+                  >
+                    <For each={[1, 2, 3, 4, 5, 6]}>
+                      {(n) => <option value={n}>{n} dB</option>}
+                    </For>
+                  </select>
+                </label>
+                <label>
+                  Filter width (Q)
+                  <select
+                    value={settings().q}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings(),
+                        q: Number(e.currentTarget.value),
+                      })
+                    }
+                  >
+                    <For each={[0.7, 1, 1.4, 2, 3]}>
+                      {(n) => <option value={n}>{n}</option>}
+                    </For>
+                  </select>
+                </label>
+                <label>
+                  Max. frequency
+                  <select
+                    value={settings().maxHz}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings(),
+                        maxHz: Number(e.currentTarget.value),
+                      })
+                    }
+                  >
+                    <For each={[160, 250, 500, 800]}>
+                      {(n) => <option value={n}>{n} Hz</option>}
+                    </For>
+                  </select>
+                </label>
+              </fieldset>
+              <p class="hint">
+                Higher Q narrows each cut. Up to three filters can be centered
+                within the selected range.
+              </p>
+            </Show>
+            <Curve
+              levels={levels()}
+              target={target()}
+              estimated={estimated()}
+              demo={isDemo()}
+            />
+            <Show when={correlation() !== null}>
+              <p class="hint">
+                Peak sweep correlation: {correlation()?.toFixed(2)} / 1.00. A
+                higher value means the recording more closely matches the test
+                sweep.
+              </p>
+            </Show>
+            <h2 class="filterTitle">EQ filters</h2>
             <For
               each={bands()}
               fallback={<p>No bass peaks met the correction threshold.</p>}
@@ -451,17 +591,26 @@ function App() {
             </For>
           </Show>
           <Show when={step() === 3}>
-            <label class="upload">
-              <FileAudio />
-              <strong>{fileName() || "Choose a music file"}</strong>
-              <small>Audio from your device</small>
-              <input
-                type="file"
-                accept="audio/*"
-                aria-label="Choose a music file"
-                onChange={(e) => loadFile(e.currentTarget.files?.[0])}
-              />
+            <label class="controlLabel" for="music">
+              Listening track
             </label>
+            <select
+              id="music"
+              value={track()?.file ?? ""}
+              onChange={(e) => selectTrack(e.currentTarget.value)}
+            >
+              <Show when={fileName()}>
+                <option value="">{fileName()}</option>
+              </Show>
+              <For each={tracks}>
+                {(t) => (
+                  <option value={t.file}>{t.title} · Kevin MacLeod</option>
+                )}
+              </For>
+            </select>
+            <Show when={track()}>
+              {(t) => <p class="listenCue">{t().cue}</p>}
+            </Show>
             <audio
               ref={audio}
               hidden={!url()}
@@ -498,6 +647,41 @@ function App() {
                 )}
               </For>
             </div>
+            <Show when={track()}>
+              {(t) => (
+                <p class="musicCredit">
+                  <a
+                    href={
+                      "https://incompetech.com/music/royalty-free/index.html?isrc=" +
+                      t().isrc
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t().title}
+                  </a>{" "}
+                  by Kevin MacLeod ·{" "}
+                  <a
+                    href="https://creativecommons.org/licenses/by/4.0/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    CC BY 4.0
+                  </a>
+                </p>
+              )}
+            </Show>
+            <label class="localTrack">
+              <FileAudio />
+              <strong>{fileName() || "Choose a music file"}</strong>
+
+              <input
+                type="file"
+                accept="audio/*"
+                aria-label="Choose a music file"
+                onChange={(e) => loadFile(e.currentTarget.files?.[0])}
+              />
+            </label>
           </Show>
           <Show when={error()}>
             <div role="alert" class="error">

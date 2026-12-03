@@ -1,10 +1,52 @@
 /* @ts-self-types="./roomform_dsp.d.ts" */
 
+export class Sweep {
+    static __wrap(ptr) {
+        const obj = Object.create(Sweep.prototype);
+        obj.__wbg_ptr = ptr;
+        SweepFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        SweepFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_sweep_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    get correlation() {
+        const ret = wasm.__wbg_get_sweep_correlation(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @param {number} arg0
+     */
+    set correlation(arg0) {
+        wasm.__wbg_set_sweep_correlation(this.__wbg_ptr, arg0);
+    }
+    /**
+     * @returns {Float32Array}
+     */
+    levels() {
+        const ret = wasm.sweep_levels(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+}
+if (Symbol.dispose) Sweep.prototype[Symbol.dispose] = Sweep.prototype.free;
+
 /**
  * @param {Float32Array | number[]} mic
  * @param {Float32Array | number[]} reference
  * @param {number} rate
- * @returns {Float32Array}
+ * @returns {Sweep}
  */
 export function analyze(mic, reference, rate) {
     const val3 = +rate;
@@ -20,16 +62,17 @@ export function analyze(mic, reference, rate) {
         throw e;
     }
     const ret = wasm.analyze(ptr0, len0, ptr1, len1, val3);
-    if (ret[3]) {
-        throw takeFromExternrefTable0(ret[2]);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
     }
-    var v4 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-    return v4;
+    return Sweep.__wrap(ret[0]);
 }
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
+            throw new Error(getStringFromWasm0(arg0, arg1));
+        },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
@@ -49,6 +92,10 @@ function __wbg_get_imports() {
         "./roomform_dsp_bg.js": import0,
     };
 }
+
+const SweepFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_sweep_free(ptr, 1));
 
 function getArrayF32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;

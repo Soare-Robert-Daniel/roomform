@@ -139,7 +139,11 @@ export function capture(
             throw new Error(
               "Input clipped. Lower the input gain and try again.",
             );
-          return { device: stream.getAudioTracks()[0].label, levels: [] };
+          return {
+            device: stream.getAudioTracks()[0].label,
+            correlation: null,
+            levels: [],
+          };
         }
         stream.getTracks().forEach((t) => t.stop());
         status("Analyzing the sweep…");
@@ -152,19 +156,21 @@ export function capture(
           ),
           (w) => Effect.sync(() => w.terminate()),
         );
-        const levels = yield* attempt(
+        const result = yield* attempt(
           () =>
-            new Promise<number[]>((resolve, reject) => {
-              worker.onerror = (e) => reject(Error(e.message));
-              worker.onmessage = ({ data }) =>
-                data.error ? reject(Error(data.error)) : resolve(data.levels);
-              worker.postMessage({ mic, reference, rate }, [
-                mic.buffer,
-                reference.buffer,
-              ]);
-            }),
+            new Promise<{ levels: number[]; correlation: number }>(
+              (resolve, reject) => {
+                worker.onerror = (e) => reject(Error(e.message));
+                worker.onmessage = ({ data }) =>
+                  data.error ? reject(Error(data.error)) : resolve(data);
+                worker.postMessage({ mic, reference, rate }, [
+                  mic.buffer,
+                  reference.buffer,
+                ]);
+              },
+            ),
         );
-        return { device: stream.getAudioTracks()[0].label, levels };
+        return { device: stream.getAudioTracks()[0].label, ...result };
       }),
     ),
     { signal },

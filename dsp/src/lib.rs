@@ -8,7 +8,19 @@ fn power(samples: &[f32]) -> f32 {
 
 // Magnitude ratios cancel the logarithmic sweep's unequal energy per octave.
 // Relative levels include the microphone and speaker responses.
-fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Vec<f32>, &'static str> {
+#[wasm_bindgen]
+pub struct Sweep {
+    levels: Vec<f32>,
+    pub correlation: f32,
+}
+#[wasm_bindgen]
+impl Sweep {
+    pub fn levels(&self) -> Vec<f32> {
+        self.levels.clone()
+    }
+}
+
+fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Sweep, &'static str> {
     if !(22050..=192000).contains(&rate)
         || reference.len() < rate
         || mic.len() < reference.len() + rate / 3
@@ -50,7 +62,8 @@ fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Vec<f32>, &'s
         .map(|c| c.re.abs())
         .fold(0., f32::max);
     let energy = (power(mic) * mic.len() as f32 * power(reference) * reference.len() as f32).sqrt();
-    if max_corr / (size as f32 * energy.max(1e-12)) < 0.10 {
+    let correlation = (max_corr / (size as f32 * energy.max(1e-12))).min(1.0);
+    if correlation < 0.10 {
         return Err(
             "The microphone did not clearly pick up the test sweep. Check the selected input.",
         );
@@ -68,11 +81,14 @@ fn response(mic: &[f32], reference: &[f32], rate: usize) -> Result<Vec<f32>, &'s
     mid.sort_by(f32::total_cmp);
     let baseline = mid[mid.len() / 2];
     levels.iter_mut().for_each(|v| *v -= baseline);
-    Ok(levels)
+    Ok(Sweep {
+        levels,
+        correlation,
+    })
 }
 
 #[wasm_bindgen]
-pub fn analyze(mic: &[f32], reference: &[f32], rate: usize) -> Result<Vec<f32>, JsValue> {
+pub fn analyze(mic: &[f32], reference: &[f32], rate: usize) -> Result<Sweep, JsValue> {
     response(mic, reference, rate).map_err(JsValue::from_str)
 }
 
@@ -91,7 +107,9 @@ mod tests {
     #[test]
     fn delayed_flat_room() {
         let (r, s, m) = fixture();
-        assert!(response(&m, &s, r).unwrap().iter().all(|v| v.abs() < 0.01));
+        let result = response(&m, &s, r).unwrap();
+        assert!(result.correlation > 0.99);
+        assert!(result.levels.iter().all(|v| v.abs() < 0.01));
     }
     #[test]
     fn rejects_bad_captures() {

@@ -1,13 +1,25 @@
 /* tslint:disable */
 /* eslint-disable */
 
-export function analyze(mic: Float32Array | number[], reference: Float32Array | number[], rate: number): Float32Array;
+export class Sweep {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    levels(): Float32Array;
+    correlation: number;
+}
+
+export function analyze(mic: Float32Array | number[], reference: Float32Array | number[], rate: number): Sweep;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly analyze: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly __wbg_get_sweep_correlation: (a: number) => number;
+    readonly __wbg_set_sweep_correlation: (a: number, b: number) => void;
+    readonly __wbg_sweep_free: (a: number, b: number) => void;
+    readonly analyze: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly sweep_levels: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
