@@ -896,16 +896,7 @@ dialog::backdrop {
 .limits small {
   margin-top: 7px;
 }
-.skipStep {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  color: var(--accent);
-  padding: 0 6px;
-  margin: -16px 0 18px;
-  font-weight: 600;
-}
+.actions .savedHint { flex-basis: 100%; margin: 0; }
 .savedHint {
   margin: 0 0 18px;
   color: var(--muted);
@@ -1017,18 +1008,18 @@ dialog::backdrop {
   }
 }
 
-.skipSetup {
+.skipAction {
   min-height: 44px;
   color: var(--muted);
   text-decoration: underline;
   text-underline-offset: 3px;
   padding: 8px 12px;
 }
-.skipSetup:hover {
+.skipAction:hover {
   color: var(--accent);
 }
 @media (max-width: 560px) {
-  .actions .skipSetup {
+  .actions .skipAction {
     width: 100%;
     margin-top: -6px;
   }

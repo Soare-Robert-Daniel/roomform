@@ -410,20 +410,6 @@ function App() {
               ? "Explore the calibration steps with an example room. No microphone is needed."
               : descriptions[step()]}
           </p>
-          <Show when={step() === 1 && !busy() && !isDemo()}>
-            <button class="skipStep" onClick={skipStep}>
-              {saved()
-                ? "Skip sweep · Use saved measurement"
-                : "Skip sweep · Use example data"}{" "}
-              <ArrowRight size={14} />
-            </button>
-            <Show when={step() === 1 && saved()}>
-              <p class="savedHint">
-                Last measured {saved()?.date}. Reuse it for the same room and
-                speaker setup.
-              </p>
-            </Show>
-          </Show>
           <Show when={step() >= 2 && reused()}>
             <p class="savedHint">
               Using your saved measurement from {saved()?.date}.
@@ -836,9 +822,19 @@ function App() {
               <small role="status">{busy()}</small>
             </Show>
             <Show when={step() === 0 && !ready() && !busy()}>
-              <button class="skipSetup" onClick={skipStep}>
+              <button class="skipAction" onClick={skipStep}>
                 Skip setup checks
               </button>
+            </Show>
+            <Show when={step() === 1 && !busy() && !isDemo()}>
+              <button class="skipAction" onClick={skipStep}>
+                {saved() ? "Skip sweep · Use saved measurement" : "Skip sweep · Use example data"}
+              </button>
+              <Show when={saved()}>
+                <p class="savedHint">
+                  Last measured {saved()?.date}. Reuse it for the same room and speaker setup.
+                </p>
+              </Show>
             </Show>
           </div>
           <footer>
