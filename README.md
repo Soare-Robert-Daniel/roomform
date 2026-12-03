@@ -18,7 +18,7 @@ The capture uses one microphone position and the selected speaker output. It inc
 
 ## DSP
 
-A four-second logarithmic sweep covers 30 Hz to 12 kHz. A silent-output AudioWorklet collects mono input. A worker runs RustFFT through wasm-bindgen. It rejects clipped, weak, incomplete, and poorly correlated captures. Band energy ratios use one-third-octave smoothing and a midrange reference. By default, up to three bass peaks through 500 Hz receive cuts of up to 4 dB each at Q 1.4. Listening uses Web Audio peaking filters.
+A four-second logarithmic sweep covers 30 Hz to 12 kHz. A silent-output AudioWorklet collects mono input. A worker runs RustFFT through wasm-bindgen. It rejects clipped, weak, incomplete, and poorly correlated captures. The analysis keeps a 1/48-octave curve (40 Hz–10 kHz) with variable smoothing like REW: 1/48 octave below 100 Hz, 1/6 at 1 kHz, 1/3 at 10 kHz, referenced to 500 Hz–2 kHz. Narrow room modes keep their real height and width. The chart shows 1/10-octave points; exports add `detailLevels`. The default Auto match places a filter on the worst peak, sets its Q from the peak's width, then refines frequency, gain and Q of all filters together (REW and AutoEq style). Peaks count three times more than dips. Narrow cancellation nulls are left alone. Boosts are off by default and, when allowed, only fill wide dips below 300 Hz. Limits follow WiiM RoomFit: flatness, top frequency, band count (up to 10), deepest cut, max boost and width. Listening uses Web Audio peaking filters. `npm test` runs the Rust tests and `scripts/algo-check.ts` on the demo room.
 
 Run `npm test` with Rust installed. To rebuild the included browser module:
 
