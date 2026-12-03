@@ -1048,3 +1048,41 @@ dialog::backdrop {
     gap: 2px;
   }
 }
+
+.trackLibrary {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+}
+.trackLibrary legend {
+  font-weight: 650;
+  font-size: 18px;
+}
+.trackGroup {
+  margin: 12px 0;
+}
+.trackGroup h3 {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.trackOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.trackOptions .targetOption {
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+}
+.trackOptions input {
+  margin: 0;
+}
+@media (max-width: 400px) {
+  .trackOptions {
+    grid-template-columns: 1fr;
+  }
+}

@@ -40,18 +40,56 @@ import "./style.css";
 
 const tracks = [
   {
+    genre: "Jazz & acoustic",
     file: "local-forecast",
     title: "Local Forecast",
     cue: "Listen to the low notes behind the piano. Can you hear where one note ends and the next begins?",
     isrc: "USUAN1300010",
   },
   {
+    genre: "Jazz & acoustic",
     file: "carefree",
     title: "Carefree",
     cue: "Listen for the strummed strings and the short notes that sound like someone tapping blocks of wood.",
     isrc: "USUAN1400037",
   },
+  {
+    genre: "Classical",
+    file: "canon-in-d",
+    title: "Canon in D Major",
+    isrc: "USUAN1100301",
+    cue: "Follow the repeating low notes as more violins join in. Can you still pick them out?",
+  },
+  {
+    genre: "Classical",
+    file: "gymnopedie",
+    title: "Gymnopédie No. 1",
+    isrc: "USUAN1100787",
+    cue: "Listen to a low piano note, then the softer notes above it. Notice how long each one hangs in the air.",
+  },
+  {
+    genre: "Techno & electronic",
+    file: "cut-trance",
+    title: "Cut Trance",
+    isrc: "USUAN1100273",
+    cue: "Tap along with the low beat. Listen for the little gap between one thump and the next.",
+  },
+  {
+    genre: "Techno & electronic",
+    file: "egmont",
+    title: "Variation on Egmont",
+    isrc: "USUAN1100027",
+    cue: "Follow the piano tune over the electronic beat. Can you hear both clearly at the same time?",
+  },
+  {
+    genre: "Film score",
+    file: "movement-proposition",
+    title: "Movement Proposition",
+    isrc: "USUAN1100778",
+    cue: "Listen to the quick drum hits beneath the horns. Are they easy to count when the music gets busy?",
+  },
 ];
+const genres = [...new Set(tracks.map((track) => track.genre))];
 const trackUrl = (file: string) =>
   import.meta.env.BASE_URL + "music/" + file + ".mp3";
 const steps = ["Connect", "Measure", "Optimize", "Listen", "Results"];
@@ -700,23 +738,32 @@ function App() {
             </For>
           </Show>
           <Show when={step() === 3}>
-            <label class="controlLabel" for="music">
-              Listening track
-            </label>
-            <select
-              id="music"
-              value={track()?.file ?? ""}
-              onChange={(e) => selectTrack(e.currentTarget.value)}
-            >
-              <Show when={fileName()}>
-                <option value="">{fileName()}</option>
-              </Show>
-              <For each={tracks}>
-                {(t) => (
-                  <option value={t.file}>{t.title} · Kevin MacLeod</option>
+            <fieldset class="trackLibrary">
+              <legend>Choose a track</legend>
+              <For each={genres}>
+                {(genre) => (
+                  <div class="trackGroup" role="group" aria-label={genre}>
+                    <h3>{genre}</h3>
+                    <div class="trackOptions">
+                      <For each={tracks.filter((t) => t.genre === genre)}>
+                        {(t) => (
+                          <label class="targetOption">
+                            <input
+                              type="radio"
+                              name="music"
+                              value={t.file}
+                              checked={track()?.file === t.file}
+                              onChange={() => selectTrack(t.file)}
+                            />
+                            <span>{t.title}</span>
+                          </label>
+                        )}
+                      </For>
+                    </div>
+                  </div>
                 )}
               </For>
-            </select>
+            </fieldset>
             <Show when={track()}>
               {(t) => <p class="listenCue">{t().cue}</p>}
             </Show>
