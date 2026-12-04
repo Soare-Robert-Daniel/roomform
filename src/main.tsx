@@ -911,7 +911,9 @@ function App() {
         <div class="calibrationActions"><button class="secondary" onClick={stop}>Stop</button>
           <span role="status">{calibrationStage()} · {busy()}</span></div>
       </Show>
-      <Show when={errorAt() === "calibration" && error()}><p role="alert" class="inlineError">{error()}</p></Show>
+      <Show when={errorAt() === "calibration" && error()}>
+        <p role="alert" class="inlineError">Calibration stopped during “{calibrationStage()}”. {error()}</p>
+      </Show>
       <Show when={calibrationReport()}><p class="hint" role="status">{calibrationReport()}</p></Show>
     </section>
   );
