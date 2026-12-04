@@ -1,6 +1,8 @@
 mod audition;
 mod exhibits;
+mod jury;
 mod trial;
+mod witnesses;
 
 use fframes::{
     AudioMap, AudioTimestamp::Second, AudioTrack, Color, Duration, FFramesContext, Frame, Scene,
@@ -18,7 +20,12 @@ enum Act {
     Witness,
     Measure,
     Calibrate,
+    Lineup,
+    Instructions,
     Listen,
+    Vote,
+    Reveal,
+    Export,
     Verdict,
 }
 use Act::*;
@@ -30,15 +37,21 @@ impl Scene for Act {
             Witness => "The witness",
             Measure => "Take a measurement",
             Calibrate => "Test the candidates",
-            Listen => "The listening test",
+            Lineup => "Meet the resonances",
+            Instructions => "Jury instructions",
+            Listen => "Blind listening test",
+            Vote => "Cast your vote",
+            Reveal => "The replay",
+            Export => "Take the settings home",
             Verdict => "The verdict",
         }
     }
     fn duration(&self) -> Duration<'_> {
         Duration::Seconds(match self {
             Charge => 6.,
-            Witness | Verdict => 7.,
-            Measure | Calibrate => 8.,
+            Witness | Export | Verdict => 7.,
+            Instructions | Vote => 4.,
+            Measure | Calibrate | Lineup | Reveal => 8.,
             Listen => 12.,
         })
     }
@@ -49,7 +62,12 @@ impl Scene for Act {
             Witness => trial::room(t),
             Measure => exhibits::measure(t, ctx),
             Calibrate => exhibits::calibrate(t, ctx),
+            Lineup => witnesses::lineup(t),
+            Instructions => jury::instruction(t),
             Listen => audition::listen(t, ctx),
+            Vote => jury::vote(t),
+            Reveal => audition::reveal(t),
+            Export => jury::export(t),
             Verdict => trial::verdict(t),
         }
     }
@@ -72,7 +90,7 @@ impl Video for RoomformFilmVideo {
     }
     fn audio(&self) -> AudioMap<'_> {
         AudioMap::from([
-            AudioTrack::new(SCORE, Second(0.)..Second(48.)),
+            AudioTrack::new(SCORE, Second(0.)..Second(79.)),
             AudioTrack::new("sweep.wav", Second(15.)..Second(19.)).gain_db(-3.),
         ])
     }
@@ -82,7 +100,12 @@ impl Video for RoomformFilmVideo {
             &Witness,
             &Measure,
             &Calibrate,
+            &Lineup,
+            &Instructions,
             &Listen,
+            &Vote,
+            &Reveal,
+            &Export,
             &Verdict,
         ])
     }

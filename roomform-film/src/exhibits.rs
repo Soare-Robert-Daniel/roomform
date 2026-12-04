@@ -141,6 +141,6 @@ pub fn calibrate<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         <image x="16" y="20" width="834" height="676" href={auto.href()}/>
         <path d="M65 -16l200 -8 -2 39 -201 12Z" fill={ACID}/>
       </g>
-      {type_at(98,979,44,INK,"Keep the improvement that repeats.")}
+      {type_at(98,979,44,INK,"For this demo, set “Correct up to” to 1 kHz.")}
     </g>)
 }

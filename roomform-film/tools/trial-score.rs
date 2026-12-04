@@ -1,4 +1,4 @@
-// Original score for The People vs 130 Hz. Run from roomform-film:
+// Original score for The People vs the Room. Run from roomform-film:
 // rustc -O tools/trial-score.rs -o /tmp/trial-score && /tmp/trial-score
 use std::{
     f64::consts::TAU,
@@ -225,11 +225,12 @@ fn room(m: &mut Mix) {
         }
     }
 }
-// Apply the same phase-continuous stereo passage through a peaking EQ for each take.
-fn audition(song: &mut Mix, phrase: &Mix, start: usize, db: f64) {
+// Two peaking filters model the room. A constant audition trim matches the takes'
+// integrated loudness while preserving their different spectral balances.
+fn peak_eq(phrase: &mut Mix, center: f64, q: f64, db: f64) {
     let a = 10f64.powf(db / 40.);
-    let w = TAU * 130. / RATE as f64;
-    let alpha = w.sin() / (2. * 1.8);
+    let w = TAU * center / RATE as f64;
+    let alpha = w.sin() / (2. * q);
     let denom = 1. + alpha / a;
     let (b0, b1, b2, a1, a2) = (
         (1. + alpha * a) / denom,
@@ -239,18 +240,46 @@ fn audition(song: &mut Mix, phrase: &Mix, start: usize, db: f64) {
         (1. - alpha / a) / denom,
     );
     let mut z = [[0.; 2]; 2];
-    for (i, s) in phrase.iter().enumerate() {
-        let t = i as f64 / RATE as f64;
+    for s in phrase {
         for ch in 0..2 {
             let v = b0 * s[ch] + z[ch][0];
             z[ch][0] = b1 * s[ch] - a1 * v + z[ch][1];
             z[ch][1] = b2 * s[ch] - a2 * v;
-            song[start * RATE + i][ch] = v * env(t, 6., 0.005, 0.036);
+            s[ch] = v;
         }
     }
 }
+fn place(song: &mut Mix, phrase: &Mix, start: usize, seconds: usize, gain_db: f64) {
+    let g = 10f64.powf(gain_db / 20.);
+    for (i, s) in phrase.iter().take(seconds * RATE).enumerate() {
+        let scale = g * env(i as f64 / RATE as f64, seconds as f64, 0.004, 0.025);
+        song[start * RATE + i] = [s[0] * scale, s[1] * scale];
+    }
+}
+fn guitar_hook(m: &mut Mix, at: f64, pitch: i32, level: f64) {
+    for (off, delta, len) in [
+        (0., 0, 0.26),
+        (0.37, 0, 0.14),
+        (0.56, 3, 0.33),
+        (1.04, -5, 0.28),
+        (1.44, -2, 0.22),
+        (1.74, 0, 0.22),
+    ] {
+        note(m, at + off, pitch + delta, len, level, -0.16, Voice::Clav);
+    }
+}
+fn reed_hook(m: &mut Mix, at: f64, pitch: i32, level: f64) {
+    for (off, delta, len) in [
+        (0.13, 0, 0.29),
+        (0.57, -5, 0.21),
+        (0.85, -3, 0.52),
+        (1.56, 0, 0.32),
+    ] {
+        note(m, at + off, pitch + delta, len, level, 0.19, Voice::Horn);
+    }
+}
 fn main() -> io::Result<()> {
-    let mut song = mix(48.);
+    let mut song = mix(79.);
     // The prosecutor interrupts a three-bar garage band.
     groove(&mut song, 0., 3, 0.5, 0.88);
     for (t, n, l) in [
@@ -348,51 +377,116 @@ fn main() -> io::Result<()> {
     for (t, n) in [(27.5, 67), (27.75, 70), (28., 72), (28.25, 75), (28.5, 79)] {
         note(&mut song, t, n, 0.20, 0.20, 0.2, Voice::Siren);
     }
-    groove(&mut song, 41., 3, 0.44, 0.94);
+    // Two witness solos introduce the timbres before the blind comparison.
+    let mut box_solo = mix(4.);
+    let mut reed_solo = mix(4.);
+    for bar in [0., 2.] {
+        guitar_hook(&mut box_solo, bar, 71, 0.83);
+        reed_hook(&mut reed_solo, bar, 81, 0.53);
+    }
+    peak_eq(&mut box_solo, 480., 3.5, 8.);
+    peak_eq(&mut reed_solo, 900., 3.5, 8.);
+    place(&mut song, &box_solo, 29, 4, -3.);
+    place(&mut song, &reed_solo, 33, 4, -4.);
+    for i in 0..8 {
+        let t = 37. + 0.5 * i as f64;
+        if i % 2 == 0 {
+            kick(&mut song, t, 0.62);
+        } else {
+            snare(&mut song, t, 0.38, 817 + i);
+        }
+        hat(&mut song, t + 0.25, 0.13, false, 342 + i);
+    }
+    groove(&mut song, 53., 2, 0.5, 0.47);
+    for i in 0..8 {
+        note(
+            &mut song,
+            53. + i as f64 * 0.5,
+            [60, 62, 63, 67][i % 4],
+            0.2,
+            0.21,
+            -0.33,
+            Voice::Pizz,
+        );
+    }
+    groove(&mut song, 65., 3, 0.5, 0.76);
+    for i in 0..12 {
+        let t = 65. + 0.5 * i as f64;
+        note(
+            &mut song,
+            t,
+            [72, 75, 79, 77][i % 4],
+            0.28,
+            0.21,
+            0.33,
+            Voice::Bell,
+        );
+    }
+    for i in 0..6 {
+        snare(
+            &mut song,
+            71. + i as f64 * 0.14,
+            0.2 + i as f64 * 0.045,
+            1234 + i,
+        );
+    }
+    groove(&mut song, 72., 3, 0.44, 0.94);
     for (t, n, l) in [
-        (41., 60, 0.15),
-        (41.33, 63, 0.15),
-        (41.66, 65, 0.28),
-        (42.32, 67, 0.25),
-        (42.76, 65, 0.15),
-        (43.09, 67, 0.15),
-        (43.42, 70, 0.28),
-        (44.08, 72, 0.25),
-        (44.52, 72, 0.16),
-        (44.85, 75, 0.18),
-        (45.18, 77, 0.35),
-        (45.84, 75, 0.18),
-        (46.28, 72, 0.82),
+        (72., 60, 0.15),
+        (72.33, 63, 0.15),
+        (72.66, 65, 0.28),
+        (73.32, 67, 0.25),
+        (73.76, 65, 0.15),
+        (74.09, 67, 0.15),
+        (74.42, 70, 0.28),
+        (75.08, 72, 0.25),
+        (75.52, 72, 0.16),
+        (75.85, 75, 0.18),
+        (76.18, 77, 0.35),
+        (76.84, 75, 0.18),
+        (77.28, 72, 0.82),
     ] {
         brass(&mut song, t, n, l, 0.175);
     }
-    kick(&mut song, 46.28, 0.85);
-    snare(&mut song, 46.28, 0.49, 804);
-    note(&mut song, 46.28, 48, 0.96, 0.55, 0., Voice::Bass);
+    kick(&mut song, 77.28, 0.85);
+    snare(&mut song, 77.28, 0.49, 804);
+    note(&mut song, 77.28, 48, 0.96, 0.55, 0., Voice::Bass);
     for (n, p) in [(72, -0.45), (79, 0.44), (82, -0.2)] {
-        note(&mut song, 46.29, n, 1.56, 0.20, p, Voice::Bell);
+        note(&mut song, 77.29, n, 1.56, 0.20, p, Voice::Bell);
     }
     room(&mut song);
     let mut phrase = mix(6.);
-    groove(&mut phrase, 0., 3, 0.5, 0.93);
-    for (t, n, l) in [
-        (0.5, 67, 0.16),
-        (0.76, 70, 0.19),
-        (1.03, 72, 0.38),
-        (2.5, 67, 0.16),
-        (2.76, 70, 0.19),
-        (3.03, 75, 0.38),
-        (4.5, 70, 0.16),
-        (4.76, 67, 0.19),
-        (5.03, 63, 0.42),
-    ] {
-        brass(&mut phrase, t, n, l, 0.115);
+    groove(&mut phrase, 0., 3, 0.5, 0.98);
+    for bar in [0., 2., 4.] {
+        guitar_hook(&mut phrase, bar, 71, 0.48);
+        reed_hook(&mut phrase, bar, 81, 0.28);
     }
     room(&mut phrase);
-    audition(&mut song, &phrase, 29, 9.);
-    audition(&mut song, &phrase, 35, 1.);
+    let mut original = phrase.clone();
+    peak_eq(&mut original, 480., 1.6, 9.);
+    peak_eq(&mut original, 900., 3.0, 9.);
+    let original_trim = -6.45;
+    for (start, seconds) in [(41, 6), (57, 2), (61, 2)] {
+        place(&mut song, &original, start, seconds, original_trim);
+    }
+    for (start, seconds) in [(47, 6), (59, 2), (63, 2)] {
+        place(&mut song, &phrase, start, seconds, 0.);
+    }
+    // Gently round the loudest instrumental transients before mastering.
+    // The blind takes and all four replays remain strictly linear.
+    for (i, s) in song.iter_mut().enumerate() {
+        let t = i as f64 / RATE as f64;
+        if !(41. ..53.).contains(&t) && !(57. ..65.).contains(&t) {
+            for x in s {
+                let a = x.abs();
+                if a > 0.82 {
+                    *x = x.signum() * (0.82 + 0.20 * ((a - 0.82) / 0.20).tanh());
+                }
+            }
+        }
+    }
     let peak = song.iter().flatten().map(|x| x.abs()).fold(0., f64::max);
-    let gain = 0.93 / peak;
+    let gain = 0.82 / peak;
     let mut out = BufWriter::new(File::create("media/people-vs-130.wav")?);
     let size = (song.len() * 4) as u32;
     out.write_all(b"RIFF")?;

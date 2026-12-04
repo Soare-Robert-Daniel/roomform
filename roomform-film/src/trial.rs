@@ -12,12 +12,13 @@ fn label(x: i32, y: i32, size: i32, color: &'static str, words: &'static str) ->
     svgr!(<text x={x} y={y} font-family="DM Sans" font-weight="500" font-size={size} fill={color}>{words}</text>)
 }
 
-// Hand-lettered numerals with blunt cut-paper terminals.
-fn numerals() -> Svgr<'static> {
+// Four chunky cut-paper letters share a slightly uneven baseline.
+fn room_title() -> Svgr<'static> {
     svgr!(<g fill={LIME} fill-rule="evenodd">
-        <path d="M0 64L81 5H151V288H68V101L22 133Z"/>
-        <path d="M170 43Q205 1 270 0Q365 -3 371 66Q374 112 335 136Q384 148 381 205Q379 290 273 294Q210 296 165 258L201 198Q226 219 261 219Q294 220 296 197Q299 174 260 174H230V115H256Q285 114 286 94Q287 74 264 74Q237 73 216 93Z"/>
-        <path d="M396 151Q394 1 500 0Q610 -4 610 144Q612 293 503 294Q398 297 396 151ZM478 146Q478 217 502 217Q528 217 528 145Q528 77 503 77Q479 77 478 146Z"/>
+        <path d="M0 5H65Q145 1 144 77Q147 118 105 137L152 222H86L58 151V222H0ZM58 53V102H69Q89 102 89 78Q89 54 68 53Z"/>
+        <path d="M152 113Q150 0 220 0Q294 0 293 115Q293 226 222 226Q152 226 152 113ZM209 114Q209 174 222 174Q238 174 237 114Q237 51 221 51Q209 51 209 114Z"/>
+        <path d="M299 113Q299 -2 373 0Q444 0 442 114Q441 225 372 226Q298 227 299 113ZM356 114Q355 174 372 174Q387 174 386 114Q386 51 371 51Q356 51 356 114Z"/>
+        <path d="M451 223L455 3H514L541 78L565 3H624L632 222H577L573 116L545 181H534L507 117L506 223Z"/>
     </g>)
 }
 
@@ -58,8 +59,8 @@ pub fn opening(t: f32) -> Svgr<'static> {
         <path d="M77 164L846 110L850 221L82 276Z" fill={PAPER}/>
         <g transform="rotate(-4 95 241)">{label(96,239,85,INK,"THE PEOPLE")}</g>
         <g transform="rotate(-6 232 371)">{label(128,385,106,RED,"versus")}</g>
-        <g transform="translate(85 410) rotate(-4) scale(1.34)">{numerals()}</g>
-        <g transform="rotate(-4 841 799)">{label(740,872,103,PAPER,"Hz")}</g>
+        <g transform="translate(85 492) rotate(-4) scale(1.34)">{room_title()}</g>
+        <g transform="rotate(-4 153 477)">{label(100,473,67,PAPER,"THE")}</g>
         {label(86,983,38,PAPER,"A Roomform sound trial")}
       </g>
       <g transform="rotate(4 1460 500)">
@@ -68,7 +69,7 @@ pub fn opening(t: f32) -> Svgr<'static> {
         <rect x="1092" y="137" width="641" height="636" fill={VIOLET}/>
         <path d="M1092 250h641M1092 354h641M1092 458h641M1092 562h641M1092 666h641" stroke={INK} stroke-width="3"/>
         <g transform="translate(1126 142) scale(1.43)">{note(t)}</g>
-        {label(1112,837,43,INK,"EXHIBIT A    /    THE BASS NOTE")}
+        {label(1112,837,43,INK,"EXHIBIT A    /    A LOUD NOTE")}
       </g>
       <g opacity={stamp} transform={format!("translate(1252 {}) rotate(-8)",924.+30.*(1.-stamp))}>
         <rect width="460" height="99" fill={LIME} stroke={INK} stroke-width="8"/>{label(20,65,35,INK,"DISTURBING THE PEACE")}
@@ -168,7 +169,7 @@ pub fn room(t: f32) -> Svgr<'static> {
       <circle cx="1477" cy="639" r="10" fill={RED} stroke={INK} stroke-width="4"/>
       <g transform="translate(700 720) rotate(-3)"><rect width="275" height="53" fill={INK}/>{label(14,39,33,PAPER,"DIRECT SOUND")}</g>
       <g transform="translate(1051 374) rotate(5)"><rect width="233" height="51" fill={PAPER}/>{label(13,38,33,INK,"REFLECTION")}</g>
-      {label(125,1026,56,INK,"Some bass notes pile up right where you sit.")}
+      {label(125,1026,56,INK,"Some notes get louder right where you sit.")}
     </g>)
 }
 
@@ -198,8 +199,8 @@ pub fn verdict(t: f32) -> Svgr<'static> {
       </g>
       <g transform="rotate(-4 500 510)">
         <path d="M75 366L1114 381L1132 544L66 529Z M67 535L1166 554L1149 721L61 699Z" fill={INK}/>
-        {label(95,514,142,LIME,"Keep the bass.")}
-        {label(95,679,142,PAPER,"Lose the boom.")}
+        {label(95,514,142,LIME,"Case closed.")}
+        {label(95,679,142,PAPER,"Cue the band.")}
       </g>
       <g transform={format!("translate(108 {}) rotate(-3)",866.+16.*(1.-settle))} opacity={settle}>
         <path d="M0 -116H892L865 49H-15Z" fill={RED}/>
