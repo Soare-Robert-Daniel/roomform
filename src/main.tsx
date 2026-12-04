@@ -1411,6 +1411,7 @@ function App() {
               <button
                 id="audition-play"
                 class="play"
+                classList={{ engaged: playing() }}
                 aria-label={playing() ? "Pause" : "Play"}
                 aria-keyshortcuts="Space"
                 disabled={!url()}

@@ -2374,23 +2374,6 @@ dialog > p {
   border-radius: 6px;
   background: var(--chassis-well);
 }
-/* Sliding thumb: shows which version you hear, coloured like its line on the chart. */
-.ab::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 50%;
-  border-radius: 6px;
-  background: var(--crt-bg);
-  border: 1px solid var(--chassis-seam);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.ab.on::before {
-  transform: translateX(100%);
-}
 .ab button {
   position: relative;
   display: flex;
@@ -2562,9 +2545,6 @@ dialog > p {
 }
 .fader:not(.trimmed) .faderRec {
   display: none;
-}
-:root[data-theme="dark"] .ab::before {
-  background-color: #2a2d31;
 }
 .cutCurve {
   margin-top: 12px;
@@ -2752,9 +2732,6 @@ dialog > p {
 .scrubRow .time:first-child {
   color: var(--scope-ink);
 }
-.ab::before {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
-}
 .ab button {
   font-weight: 500;
 }
@@ -2891,10 +2868,6 @@ dialog > p {
 .memorySlot .recallSetup[aria-pressed="true"] {
   background: var(--scope-ink);
   box-shadow: inset 0 2px 3px rgb(0 0 0 / .2);
-}
-.ab::before {
-  background: var(--switch-face);
-  box-shadow: var(--switch-raised);
 }
 .play:enabled:active, .memorySlot button:enabled:active,
 .ab button:enabled:active, .tuneKey:not(:has(:disabled)):active {
@@ -3147,4 +3120,70 @@ main h1, main.wide h1 {
 @media (min-width: 580px) {
   .meterPanel { display: grid; grid-template-columns: minmax(140px, .7fr) 1.3fr; gap: 18px; }
   .meterHead { flex-direction: column; align-items: flex-start; margin: 0; padding-block: 4px; }
+}
+
+/* Molded keys sit above a narrow skirt. Depressed keys lose that skirt
+   while the surrounding well and neighboring controls stay in place. */
+:root {
+  --cap: #e4e5df;
+  --cap-rim: #a9ada5;
+  --cap-skirt: #92978d;
+  --cap-light: rgb(255 255 255 / .58);
+}
+:root[data-theme="dark"] {
+  --cap: #343a3b;
+  --cap-rim: #505759;
+  --cap-skirt: #141718;
+  --cap-light: rgb(255 255 255 / .14);
+}
+.bench .play {
+  --cap: #ffb179;
+  --cap-rim: #de945e;
+  --cap-skirt: #935530;
+}
+.primary { --cap: var(--accent); --cap-rim: var(--accent); }
+.bench .play, .audition .ab button, .memorySlot button:enabled,
+.tuningDeck .tuneKey, :is(.primary, .secondary, .measureAction):enabled {
+  background: linear-gradient(175deg, color-mix(in srgb, var(--cap), white 5%), var(--cap) 55%);
+  border: 1px solid var(--cap-rim);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 var(--cap-light), 0 2px 0 var(--cap-skirt), 0 3px 4px rgb(0 0 0 / .15);
+  transition: transform 75ms ease-out, box-shadow 75ms ease-out;
+}
+.audition .ab {
+  gap: 3px;
+  padding: 2px 2px 4px;
+  background: var(--chassis-well);
+}
+.audition .ab button { color: var(--ink); }
+.bench .tuneKey:has(:checked), .audition .ab button[aria-pressed="true"],
+.memorySlot .recallSetup[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--select);
+  border-color: var(--cap-skirt);
+  --key-edge: color-mix(in srgb, currentColor 45%, transparent);
+  --key-face: transparent;
+  --key-ink: var(--on-accent);
+}
+.bench .play.engaged, .bench .tuneKey:has(:checked),
+.audition .ab button[aria-pressed="true"], .memorySlot .recallSetup[aria-pressed="true"],
+.bench .play:enabled:active, .audition .ab button:enabled:active,
+.memorySlot button:enabled:active, .tuningDeck .tuneKey:not(:has(:disabled)):active,
+:is(.primary, .secondary, .measureAction):enabled:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .26), inset 0 -1px 0 var(--cap-light);
+}
+.audition .ab button[aria-pressed="true"] .abDot { background: #77b6ff; }
+.audition .ab button[aria-pressed="true"] .abDot.after { background: #ff9a61; }
+@media (hover: hover) {
+  .tuningDeck .tuneKey:not(:has(:disabled)):hover, .audition button:enabled:hover,
+  .bench .play:enabled:hover, :is(.primary, .secondary, .measureAction):enabled:hover { filter: brightness(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bench .play, .audition button, .tuningDeck .tuneKey, .primary, .secondary, .measureAction { transition: none; }
+}
+@media (forced-colors: active) {
+  .bench .tuneKey:has(:checked), .audition .ab button[aria-pressed="true"], .memorySlot .recallSetup[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
 }
