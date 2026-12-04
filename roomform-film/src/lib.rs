@@ -1,11 +1,9 @@
 mod audition;
 mod exhibits;
-mod jury;
 mod phone;
 mod score;
 mod settings;
 mod trial;
-mod witnesses;
 
 use fframes::{
     AudioMap, Color, Duration, FFramesContext, Frame, Scene, Scenes, Svgr, Video,
@@ -15,15 +13,6 @@ use fframes::{
 include_media_dir!(pub struct RoomformFilmMedia, "media", stereo);
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
-fn music_pulse(t: f32, ctx: &FFramesContext<'_, '_>) -> f32 {
-    let Some(audio) = ctx.get_audio("funkorama.m4a") else {
-        return 0.;
-    };
-    let samples = audio.get_frame_data(1400, (t * 30.).round() as usize, 30);
-    let power = samples.iter().map(|v| v * v).sum::<f32>() / samples.len().max(1) as f32;
-    (power.sqrt() * 4.).clamp(0., 1.)
-}
-
 // A travelling diagonal edge keeps small type readable on either side of the edit.
 fn wipe<'a>(previous: Svgr<'a>, next: Svgr<'a>, p: f32, id: &'static str) -> Svgr<'a> {
     let edge = -90. + 2100. * p.clamp(0., 1.);
@@ -38,8 +27,6 @@ enum Act {
     Witness,
     Measure,
     Calibrate,
-    Lineup,
-    Instructions,
     Listen,
     Settings,
     Export,
@@ -54,8 +41,6 @@ impl Scene for Act {
             Witness => "The witness",
             Measure => "Take a measurement",
             Calibrate => "Test the candidates",
-            Lineup => "Meet the resonances",
-            Instructions => "Jury instructions",
             Listen => "Listen for the ring",
             Settings => "The filter bench",
             Export => "Take the settings home",
@@ -63,15 +48,7 @@ impl Scene for Act {
         }
     }
     fn duration(&self) -> Duration<'_> {
-        Duration::Seconds(match self {
-            Charge => 6.,
-            Witness | Verdict => 7.,
-            Export => 20.,
-            Lineup | Instructions => 4.,
-            Measure | Calibrate => 8.,
-            Listen => 12.,
-            Settings => 16.,
-        })
+        Duration::Seconds(self.seconds())
     }
     fn audio(&self) -> AudioMap<'_> {
         if matches!(self, Settings) {
@@ -84,23 +61,20 @@ impl Scene for Act {
         let t = frame.seconds() as f32;
         let current = self.draw(t, ctx);
         let previous = match self {
-            Measure => Some((&Witness, 7.)),
-            Calibrate => Some((&Measure, 8.)),
-            Lineup => Some((&Calibrate, 8.)),
-            Instructions => Some((&Lineup, 4.)),
-            Listen => Some((&Instructions, 4.)),
-            Settings => Some((&Listen, 12.)),
-            Export => Some((&Settings, 16.)),
-            Verdict => Some((&Export, 20.)),
-            _ => None,
+            Measure => &Witness,
+            Calibrate => &Measure,
+            Listen => &Calibrate,
+            Settings => &Listen,
+            Export => &Settings,
+            Verdict => &Export,
+            Charge | Witness => return current,
         };
-        if let Some((previous, duration)) = previous.filter(|_| t < 0.4) {
-            let p = (t / 0.4).clamp(0., 1.);
-            let opacity = p * p * (3. - 2. * p);
+        if t < 0.8 {
+            let p = (t / 0.8).clamp(0., 1.);
             return wipe(
-                previous.draw(duration - 1. / 30., ctx),
+                previous.draw(previous.seconds() - 1. / 30., ctx),
                 current,
-                opacity,
+                p * p * (3. - 2. * p),
                 "sceneEdge",
             );
         }
@@ -109,18 +83,27 @@ impl Scene for Act {
 }
 
 impl Act {
+    fn seconds(&self) -> f32 {
+        match self {
+            Charge => 9.,
+            Witness => 14.,
+            Measure => 18.,
+            Calibrate => 17.,
+            Listen | Export => 38.,
+            Settings => 28.,
+            Verdict => 10.,
+        }
+    }
     fn draw<'a>(&'a self, t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         match self {
-            Charge => trial::opening(t),
-            Witness => trial::room(t),
-            Measure => exhibits::measure(t, ctx),
-            Calibrate => exhibits::calibrate(t, ctx),
-            Lineup => witnesses::lineup(t, music_pulse(score::TAKE_OFFSET + t % 4., ctx)),
-            Instructions => jury::instruction(t),
+            Charge => trial::opening(t * 6. / 9.),
+            Witness => trial::room(t * 0.5),
+            Measure => exhibits::measure(t),
+            Calibrate => exhibits::calibrate(t),
             Listen => audition::listen(t, ctx),
             Settings => settings::bench(t),
-            Export => phone::enter(t),
-            Verdict => trial::verdict(t),
+            Export => phone::enter(t / 1.9),
+            Verdict => trial::verdict(t * 0.7),
         }
     }
 }
@@ -149,8 +132,6 @@ impl Video for RoomformFilmVideo {
             &Witness,
             &Measure,
             &Calibrate,
-            &Lineup,
-            &Instructions,
             &Listen,
             &Settings,
             &Export,

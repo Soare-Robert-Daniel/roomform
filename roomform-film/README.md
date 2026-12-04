@@ -1,18 +1,18 @@
 # The People vs the Room
 
-A 92-second guided listening film. Danse Macabre plays through the opening, fades into a logarithmic sweep, and returns for a single violin comparison. The walkthrough uses captures from Roomform’s example room. The guided audition and two-style experiment use simulated room responses.
+A 2-minute 52-second illustrated listening film. Every scene is drawn and animated in fframes. The rooms, response curves and phone player illustrate the workflow. The algorithms and printed filter values use Roomform’s actual fitting code on a simulated room.
 
 ## Screening cues
 
 | Time | Picture and sound |
 | --- | --- |
-| 0:12 | The orchestra begins a 2.84-second fade, and the sofa introduces the rising test tone. |
-| 0:15 | The measurement sweep rises from 30 Hz to 12 kHz. |
-| 0:29 | A four-second funk excerpt introduces a nasal resonance around 900 Hz. |
-| 0:37 | Listen for that ring in the violins. The same six-second phrase returns with correction at 0:43. |
-| 0:49 | Light touch and Auto match address the same two peaks on a continuous musical passage. Both use the Even balance target and a 1 kHz correction ceiling. |
-| 1:05 | A filter slip and illustrative phone player show how to open parametric EQ, add two bell filters and enable them. The entered gain changes the depth of the curve and the Q changes its width. |
-| 1:22.45 | The phone switch applies the two fitted filters to the recording in progress. |
+| 0:00–0:23 | The orchestra opens the film. The listening seat receives the direct sound and its reflection. |
+| 0:23–0:41 | Place a microphone at the seat. A four-second sweep begins at 0:29, and the recorder holds its trace for inspection. |
+| 0:41–0:58 | An animated recorder follows the target, trial and recheck. |
+| 0:58–1:36 | The listening desk holds its position. A six-second pickup leads to 16 seconds of original violin at 1:04. The corrected performance starts at 1:20. |
+| 1:36–2:04 | One groove continues for 28 seconds. Light touch plays for 14 seconds, then Auto match takes over with the same target and range. |
+| 2:04–2:42 | Enter both bell filters on a phone. Gain controls the depth of the cut. Q controls its width. The correction becomes audible when EQ switches on at 2:37. |
+| 2:42–2:52 | The band plays out. |
 
 ## Filter bench
 
@@ -33,6 +33,6 @@ Kevin MacLeod recordings from the Roomform playlist, used under [Creative Common
 From this directory on macOS with Metal:
 
 ```sh
-cargo run --release -- preview 65s
+cargo run --release -- preview 58s
 cargo run --release -- render -o Roomform-hackathon.mp4
 ```

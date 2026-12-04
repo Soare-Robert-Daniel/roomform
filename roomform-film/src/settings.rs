@@ -1,4 +1,4 @@
-use fframes::{AudioMap, AudioTimestamp::Second, AudioTrack, Svgr, svgr};
+use fframes::{AudioMap, AudioTimestamp::Second, AudioTrack, FadeCurve, Svgr, svgr};
 use std::fmt::Write;
 
 type Bell = (f32, f32, f32); // frequency, gain, Q
@@ -23,12 +23,12 @@ pub fn audio() -> AudioMap<'static> {
         .map(|(i, cuts)| {
             // Run one continuous performance. Overlap the two aligned recordings
             // briefly as the algorithm selector moves, avoiding a cut mid-note.
-            let (start, end) = if i == 0 { (0., 8.10) } else { (7.90, 16.) };
+            let (start, end) = if i == 0 { (0., 14.15) } else { (13.85, 28.) };
             let mut track = AudioTrack::new("funkorama.m4a", Second(start)..Second(end))
-                .offset(25.72 + start)
+                .offset(9.9 + start)
                 .gain_db([-3.0, -1.6][i])
-                .fade_in(if i == 0 { 0.19 } else { 0.20 })
-                .fade_out(if i == 0 { 0.20 } else { 0.30 });
+                .fade_in(if i == 0 { 0.19 } else { 0.30 })
+                .fade_out(if i == 0 { 0.30 } else { 0.09 }).fade_curve(FadeCurve::SCurve);
             for &(hz, gain, q) in ROOM.iter().chain(cuts.iter()) {
                 track = track.peak(hz, gain, q);
             }
@@ -57,9 +57,9 @@ fn label(x: i32, y: i32, size: i32, color: &'static str, words: &'static str) ->
 }
 
 pub fn bench(t: f32) -> Svgr<'static> {
-    let i = usize::from(t >= 8.);
-    let age = t % 8.;
-    let ease = 1. - (-age * 12.).exp();
+    let i = usize::from(t >= 14.);
+    let age = t % 14.;
+    let ease = 1. - (-age * 3.).exp();
     let x = |f: f32| 720. + 990. * (f / 200.).log2() / 3.;
     let mut before = String::new();
     let mut now = String::new();
@@ -79,11 +79,10 @@ pub fn bench(t: f32) -> Svgr<'static> {
     }
     let names = ["Light touch", "Auto match"];
 
-    let explanation = match (i, age < 4.) {
-        (0, true) => "Listen for the ring. Light touch trims just the local peaks.",
-        (0, false) => "Next: Auto match spreads each cut across more notes.",
-        (1, true) => "Hear the peaks recede as the green trace approaches flat.",
-        _ => "Auto match adjusts frequency, gain and Q together.",
+    let explanation = match i {
+        0 if age < 10. => "Light touch leaves the groove close to the original.",
+        0 => "Keep listening. Auto match comes in next.",
+        _ => "Hear the ring soften as Auto match broadens the cuts.",
     };
     let depths = [1.5, 9.4];
     // Read the Q of the higher filter independently from its gain on the meter.

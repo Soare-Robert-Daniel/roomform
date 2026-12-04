@@ -168,24 +168,23 @@ fn eq(t: f32) -> Svgr<'static> {
 }
 
 pub fn enter(t: f32) -> Svgr<'static> {
-    let (a, b, c, detail) = if t < 1.8 {
-        ("Open your", "player’s EQ.", "", "Use Roomform’s EQ values below")
-    } else if t < 4. {
-        ("Choose", "parametric", "EQ.", "")
+    let (a, b, c, detail) = if t < 4. {
+        ("Open the", "parametric", "EQ.", "In your music player")
     } else if t < 6.45 {
-        ("Add a bell", "at 461 Hz.", "", "Filter 1 of 2")
+        ("Place the", "first bell.", "", "461 Hz")
     } else if t < 8.05 {
         ("Gain sets", "the depth.", "", "Cut by 7.4 dB")
     } else if t < 10.35 {
         ("Higher Q,", "narrower", "cut.", "Set Q to 1.99")
-    } else if t < 12.04 {
-        ("Add the", "second bell.", "", "Filter 2 of 2")
-    } else if t < 15.95 {
-        ("981 Hz", "−9.4 dB", "Q 1.13", "Filter 2 of 2")
     } else if t < 17.45 {
-        ("Both cuts,", "one curve.", "", "Ready to enable")
+        (
+            "Enter the",
+            "second bell.",
+            "",
+            "Copy row two.",
+        )
     } else {
-        ("Switch", "EQ on.", "", "Play your music")
+        ("EQ on.", "Listen.", "", "Both filters are playing.")
     };
     let step = if t < 1.8 {
         player(t)

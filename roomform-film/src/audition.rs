@@ -10,6 +10,9 @@ const SAGE: &str = "#8C9C8D";
 const AMBER: &str = "#FFB568";
 const GLASS: &str = "#15221E";
 const PHOSPHOR: &str = "#CEF1AE";
+const LEAD_IN: f32 = 6.;
+const PASS_SECONDS: usize = 16;
+const FRAMES_PER_SECOND: usize = 30;
 const TRACK: &str = "danse-macabre.m4a";
 
 fn text(x: i32, y: i32, size: i32, fill: &'static str, words: &'static str) -> Svgr<'static> {
@@ -23,7 +26,7 @@ struct Phrase {
 fn phrase(ctx: &FFramesContext<'_, '_>) -> &'static Phrase {
     static DATA: OnceLock<Phrase> = OnceLock::new();
     DATA.get_or_init(|| {
-        let mut levels = vec![0.; 180];
+        let mut levels = vec![0.; PASS_SECONDS * FRAMES_PER_SECOND];
         if let Some(recording) = ctx.get_audio(TRACK) {
             let first = (super::score::GUIDED_OFFSET * 30.).round() as usize;
             let block = recording.sample_rate() as usize / 30;
@@ -39,7 +42,7 @@ fn phrase(ctx: &FFramesContext<'_, '_>) -> &'static Phrase {
         }
         let mut line = String::new();
         for (i, &height) in levels.iter().enumerate() {
-            let x = 190. + i as f32 * 968. / 179.;
+            let x = 190. + i as f32 * 968. / (levels.len() - 1) as f32;
             let h = 2. + height * 81.;
             let _ = write!(line, "M{x:.1} {:.1}v{:.1} ", 580. - h, 2. * h);
         }
@@ -48,17 +51,23 @@ fn phrase(ctx: &FFramesContext<'_, '_>) -> &'static Phrase {
 }
 
 pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
-    let correction = t >= 6.;
+    let pickup = t < LEAD_IN;
+    let switch = LEAD_IN + PASS_SECONDS as f32;
+    let correction = t >= switch;
     let phrase = phrase(ctx);
-    let elapsed = t % 6.;
-    let level = phrase.levels[((elapsed * 30.) as usize).min(179)];
-    let progress = elapsed / 6.;
+    let elapsed = if correction {
+        t - switch
+    } else {
+        (t - LEAD_IN).max(0.)
+    };
+    let level = phrase.levels[((elapsed * 30.) as usize).min(phrase.levels.len() - 1)];
+    let progress = (elapsed / PASS_SECONDS as f32).clamp(0., 1.);
     let cursor = 190. + 968. * progress;
-    let slide = ((t - 5.88) / 0.28).clamp(0., 1.);
+    let slide = ((t - switch + 0.12) / 0.28).clamp(0., 1.);
     let glide = slide * slide * (3. - 2. * slide);
     let angle = -36. + 72. * glide;
-    let ticks=(0..=24).map(|i|{
-        let x=190.+968.*i as f32/24.;
+    let ticks=(0..=16).map(|i|{
+        let x=190.+968.*i as f32/16.;
         let big=i%4==0;
         svgr!(<path d={format!("M{x:.1} 712v{}",if big{15}else{6})} stroke={SAGE} stroke-width="2"/>)
     }).collect::<Vec<_>>();
@@ -66,21 +75,19 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
         let a=-48.+i as f32*8.;
         svgr!(<g transform={format!("rotate({a} 1502 594)")}><path d={if i%3==0{"M1502 428v14"}else{"M1502 432v8"}} stroke={INK} stroke-width={if i%3==0{5}else{2}}/></g>)
     }).collect::<Vec<_>>();
-    let range_marks=(0..7).map(|i|svgr!(<path d={format!("M{} 495v170",190+i*161)} stroke="#31433B" stroke-width="2"/>)).collect::<Vec<_>>();
+    let range_marks=(0..5).map(|i|svgr!(<path d={format!("M{} 495v170",190+i*242)} stroke="#31433B" stroke-width="2"/>)).collect::<Vec<_>>();
     let grille = (0..14)
         .map(|i| svgr!(<rect x={1413+i*21} y="222" width="8" height="31" rx="4" fill="#777B6A"/>))
         .collect::<Vec<_>>();
-    let cue = if correction {
-        "Hear how the next notes separate."
+    let (status, cue) = if pickup {
+        (
+            "Listen for the violin",
+            "You’ll hear the same passage twice.",
+        )
+    } else if correction {
+        ("B   Corrected", "Hear how the next notes separate.")
     } else {
-        "Listen for the nasal ring on the violin."
-    };
-    let status = match t as i32 {
-        3 => "Correction in 3…",
-        4 => "Correction in 2…",
-        5 => "Correction in 1…",
-        6.. => "Same phrase, correction on.",
-        _ => "Original room sound.",
+        ("A   Original", "Listen for the nasal ring on the violin.")
     };
     let light = if correction { PHOSPHOR } else { AMBER };
     let screws=[(119,221),(1801,221),(119,829),(1801,829)].map(|(x,y)|svgr!(<g transform={format!("translate({x} {y})")}><circle r="9" fill="#939183"/><path d="M-5 3l10 -6" stroke={INK} stroke-width="2"/></g>));
@@ -93,16 +100,16 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
       <rect x="83" y="177" width="1756" height="677" rx="25" fill={ENAMEL}/>
       <path d="M109 181h1705" stroke="#FFFAE7" stroke-width="4"/>{Vec::from(screws)}{grille}
       {text(153,257,50,INK,"Danse Macabre")}
-      {text(154,304,31,"#575E53","Violins   /   six-second phrase")}
+      {text(154,304,31,"#575E53","Violins   /   16-second passage")}
       <rect x="148" y="354" width="1057" height="433" rx="14" fill="#AEB09E"/>
       <rect x="151" y="359" width="1051" height="427" rx="11" fill={GLASS}/>
-      {text(190,442,41,WHITE,status)}
+      {text(190,455,if pickup{70}else{91},WHITE,status)}
       {range_marks}<path d="M190 580H1158" stroke="#617768" stroke-width="2"/>
-      <path d={phrase.line.as_str()} fill="none" stroke="#829686" stroke-width="3.1"/>
-      <path d={format!("M{cursor} 484v202")} stroke={light} stroke-width="4"/>
-      <circle cx={cursor} cy={580.} r={5.+level*3.} fill={light}/>
+      <path d={phrase.line.as_str()} fill="none" stroke="#829686" stroke-width="1.5"/>
+      <g opacity={if pickup{0.}else{1.}}><path d={format!("M{cursor} 484v202")} stroke={light} stroke-width="4"/>
+      <circle cx={cursor} cy={580.} r={5.+level*3.} fill={light}/></g>
       <path d="M190 712H1158" stroke={SAGE} stroke-width="2"/>{ticks}
-      {text(190,759,26,SAGE,"0:00")}{text(1103,759,26,SAGE,"0:06")}
+      {text(190,759,26,SAGE,"0:00")}{text(1103,759,26,SAGE,"0:16")}
       <path d="M1262 348v437" stroke="#AAA998" stroke-width="2"/>
       {text(1362,371,36,INK,"ROOM CORRECTION")}
       {dial_ticks}
