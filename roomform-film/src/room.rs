@@ -1,7 +1,7 @@
 use fframes::{Svgr, svgr};
 
 // A side elevation keeps the speaker, listener and measurement point in one plane.
-pub fn interior<'a>(time: f32, kitchen: bool) -> Svgr<'a> {
+pub fn interior<'a>(time: f32, kitchen: bool, frame_angle: f32) -> Svgr<'a> {
     let sink = ((time - 0.3) / 1.2).clamp(0., 1.);
     let settle = sink * sink * (3. - 2. * sink);
     let wave = |offset: f32| ((time * 0.45 + offset) % 1.).max(0.);
@@ -59,9 +59,9 @@ pub fn interior<'a>(time: f32, kitchen: bool) -> Svgr<'a> {
       <rect x="0" y="0" width="948" height="590" rx="20" fill="#243333"/>
       <path d="M0 480L948 462V590H0Z" fill="#2c403d"/>
       <path d="M31 481L919 465" stroke="#6b7970" stroke-width="2"/>
-      <path d="M480 65H742V183H480Z" fill="#3b5653"/>
+      <g transform={format!("rotate({frame_angle:.2} 611 63)")}><path d="M480 65H742V183H480Z" fill="#3b5653"/>
       <path d="M487 175L558 105L605 145L684 82L737 148V179Z" fill="#68847a"/>
-      <circle cx="543" cy="98" r="15" fill="#ceab80"/>
+      <circle cx="543" cy="98" r="15" fill="#ceab80"/></g>
       {furnishing}{waves}
     </g>)
 }
