@@ -30,7 +30,7 @@ async function routeOutput(ctx: AudioContext, id: string) {
   try {
     await (ctx as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(id);
   } catch {
-    throw Error("Could not use that speaker. Reconnect it or choose another output in Connect.");
+    throw Error("Could not use that speaker. Reconnect it or choose another output in Setup.");
   }
 }
 
