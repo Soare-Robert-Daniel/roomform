@@ -1197,7 +1197,7 @@ function App() {
   const stepNote = (i: number) => {
     if (unlocked() <= i || isDemo() && i === 0) return "";
     if (i === 0) return completedChecks() === 2 ? "" : "Skipped";
-    if (i === 1) return isDemo() ? "Example" : reused() ? "Saved" : "";
+    if (i === 1 && isDemo()) return "Example";
     return "";
   };
   const selectedTarget = () => targets.find((t) => t.id === settings().target)!;
@@ -1214,21 +1214,19 @@ function App() {
     const active = () => level() > -100;
     const clamped = () => Math.max(-60, Math.min(0, active() ? level() : -60));
     const needleDeg = () => vuGeom.dbToDeg(clamped());
-    const statusLabel = () =>
-      task() === "sweep"
-        ? "Recording sweep"
-        : task() === "mic"
-          ? "Listening"
-          : active()
-            ? "Live input"
-            : "Standby";
+    const statusLabel = () => {
+      if (busy() === "Recording the test sound…") return "Recording";
+      if (busy() === "Checking microphone input…") return "Listening";
+      return "";
+    };
     return (
       <section class="meterPanel" classList={{ sweeping: task() === "sweep", live: active() }} aria-label="Input level meter">
         <div class="meterHead">
           <div class="meterLabel">
-            <i class="meterLed" aria-hidden="true" />
             <span class="engraved">Input level</span>
-            <span class="meterState">{statusLabel()}</span>
+            <span class="meterState" role="status">
+              <Show when={statusLabel()}><i class="meterLed" aria-hidden="true" />{statusLabel()}</Show>
+            </span>
           </div>
           <span class="meterPeak num">
             Peak {peakLevel() > -60 ? "−" + Math.abs(Math.round(peakLevel())) : "—"} <small>dBFS</small>
@@ -1285,7 +1283,7 @@ function App() {
   const StepActions = () => (
     <div class="actions">
       <Show when={step() === 0 && !ready() && !busy()}>
-        <button class="tertiary" onClick={skipStep}>
+        <button class="secondary" onClick={skipStep}>
           <SkipForward size={16} /> Go straight to measurement
         </button>
         <p class="hint actionsHint">
@@ -1293,7 +1291,7 @@ function App() {
         </p>
       </Show>
       <Show when={step() === 1 && !busy()}>
-        <button class="tertiary" onClick={isDemo() ? mode : skipStep}>
+        <button class="secondary" onClick={isDemo() ? mode : skipStep}>
           {isDemo() ? <Mic size={16} /> : saved() ? <History size={16} /> : <FlaskConical size={16} />}
           {isDemo() ? "Measure my room instead" : saved() ? "Use saved measurement" : "Try with example data"}
         </button>

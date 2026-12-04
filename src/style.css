@@ -674,27 +674,22 @@ kbd.onAccent {
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
-.meterLabel {
+.meterLabel { display: grid; gap: 5px; }
+.meterState {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  color: var(--scope-muted);
+  font-size: 12px;
 }
+.meterState:empty { display: none; }
 .meterLed {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--chassis-seam);
-}
-.meterPanel.live .meterLed {
   background: var(--checked);
 }
-.meterPanel.sweeping .meterLed {
-  background: var(--prediction);
-}
-.meterState {
-  font-size: 12px;
-  color: var(--scope-ink);
-}
+.meterPanel.sweeping .meterLed { background: var(--prediction); }
 .meterPeak {
   font-size: 13px;
   color: var(--scope-ink);
@@ -2976,7 +2971,18 @@ main h1, main.wide h1 {
 .probePanel .probes { margin: 0; padding: 0; }
 .probes legend { margin-bottom: 8px; padding: 0; font-size: 15px; color: var(--ink); }
 .probe { border-radius: 4px; }
-.probe:has(:checked) { background: var(--select-soft); }
+.probe:has(:checked) {
+  --select: #a7d4be;
+  --muted: #d7e5df;
+  background: #294b44;
+  color: #f7fbf8;
+  border-color: #54796e;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / .2);
+}
+.probe:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .probe:has(:checked) { border-color: Highlight; }
+}
 .player {
   padding: 8px 12px;
   border-radius: 6px 6px 0 0;
