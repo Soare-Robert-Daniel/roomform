@@ -1729,15 +1729,15 @@ function App() {
                   <h3 class="setupTitle">Parametric EQ <small>App or plugin</small></h3>
                   <p class="hint">Enter the frequency, gain and Q for each filter in your player. The Roomform JSON file contains your measurement and correction settings.</p>
                 <Show when={bands().length}>
+                  <div class="filterRack">
                   <CutCurve bands={bands()} trims={trimBands()} activeBand={activeBand()} onBandHover={setActiveBand} />
-                  <table class="cutTable">
+                  <table class="cutTable" aria-label="Parametric EQ filter settings">
                     <thead>
                       <tr>
-                        <th scope="col">Cut</th>
-                        <th scope="col">Frequency</th>
-                        <th scope="col">Gain</th>
+                        <th scope="col">Band</th>
+                        <th scope="col">Freq <span>Hz</span></th>
+                        <th scope="col">Gain <span>dB</span></th>
                         <th scope="col">Q</th>
-                        <th scope="col" class="barCol">Depth</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1750,20 +1750,16 @@ function App() {
                             onFocusIn={() => setActiveBand(i())}
                             onFocusOut={() => setActiveBand(null)}
                           >
-                            <td><span class="bandBadge num">{i() + 1}</span></td>
-                            <td class="num">{b.frequency}<span class="unit">Hz</span></td>
-                            <td class="num cutGain">{gain(b.gain).replace(" dB", "")}<span class="unit">dB</span></td>
-                            <td class="num">{b.q}</td>
-                            <td class="barCol" aria-hidden="true">
-                              <span class="cutBar">
-                                <i style={{ width: Math.min(100, (Math.abs(b.gain) / Math.max(settings().maxCut, 1)) * 100) + "%" }} />
-                              </span>
-                            </td>
+                            <th scope="row"><span class="bandBadge num">{i() + 1}</span></th>
+                            <td>{b.frequency}</td>
+                            <td class="cutGain">{gain(b.gain).replace(" dB", "")}</td>
+                            <td>{b.q.toFixed(2)}</td>
                           </tr>
                         )}
                       </For>
                     </tbody>
                   </table>
+                  </div>
                 </Show>
                 <Show when={trimBands().length}>
                   <p class="toneLine">
