@@ -303,7 +303,7 @@ fn deck_player(beat: f32, pads: bool) -> Svgr<'static> {
 pub fn verdict(t: f32) -> Svgr<'static> {
     let end_card = ease(t, 2.55, 3.55);
     let brand = ease(t, 3.28, 3.73);
-    let beat = t / 0.875 * 2.;
+    let beat = t / 0.875 * 87. / 60.;
     let lamp = (beat * TAU / 4.).sin();
     svgr!(<g>
       <rect width="1920" height="1080" fill="#53415E"/>
@@ -340,8 +340,8 @@ pub fn verdict(t: f32) -> Svgr<'static> {
           <path d="M0 -116h904l-32 142H-13Z" fill={RED}/>{label(22,0,126,INK,"Roomform")}
         </g>
         <g opacity={brand}>
-          {label(83,944,31,INK,"Original electronic score for Roomform")}
-          {label(83,989,30,INK,"Three Lights   /   120 BPM")}
+          {label(83,944,31,INK,"Sneaky Snitch  /  Kevin MacLeod")}
+          {label(83,989,30,INK,"CC BY 4.0  /  Excerpt and EQ edits")}
         </g>
       </g>
     </g>)
