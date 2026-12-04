@@ -289,11 +289,6 @@ const vuGeom = (() => {
     },
   };
 })();
-const ShiftShortcut = (props: { hotkey: number | string }) => (
-  <span class="shortcutChord" aria-hidden="true">
-    <kbd>Shift</kbd><span>+</span><kbd>{props.hotkey}</kbd>
-  </span>
-);
 const TargetSpark = (props: { id: TargetId }) => (
   <svg class="targetSpark" viewBox="0 0 34 15" width="34" height="15" aria-hidden="true">
     <line x1="1" x2="33" y1="7.5" y2="7.5" class="sparkZero" />
@@ -1650,7 +1645,7 @@ function App() {
               <div class="auditionMemory">
                 <div class="memoryHeading">
                   <h2>Compare setups</h2>
-                  <span role="status">{slotNotice() || "This session"}</span>
+                  <span role="status">{slotNotice() || "Session memory"}</span>
                 </div>
                 <div class="memorySlots">
                   <For each={["V", "B"]}>{(key, index) => (
@@ -1666,7 +1661,7 @@ function App() {
                           disabled={!!busy()}
                           onClick={() => recallSetup(index())}
                         >
-                          Setup {index() + 1} <kbd aria-hidden="true">{key}</kbd>
+                          <span class="slotIndex" aria-hidden="true">0{index() + 1}</span> Recall <kbd aria-hidden="true">{key}</kbd>
                         </button>
                       </Show>
                       <button
@@ -1677,8 +1672,9 @@ function App() {
                         disabled={!!busy()}
                         onClick={() => storeSetup(index())}
                       >
-                        {slots()[index()] ? "Replace" : "Store setup " + (index() + 1)}
-                        <Show when={!slots()[index()]}><ShiftShortcut hotkey={key!} /></Show>
+                        <Show when={!slots()[index()]} fallback="Replace">
+                          <span class="slotIndex" aria-hidden="true">0{index() + 1}</span> Store setup <kbd aria-hidden="true">⇧{key}</kbd>
+                        </Show>
                       </button>
                       <Show when={slots()[index()]}>
                         <span class="slotSummary" id={"setup-summary-" + index()}>{slotName(index())}</span>

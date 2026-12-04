@@ -1059,7 +1059,7 @@ kbd.onAccent {
   align-content: start;
   flex: 1;
   min-width: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--panel-inset);
 }
 .slotSummary {
@@ -3098,14 +3098,48 @@ main h1, main.wide h1 {
   box-shadow: inset 0 1px 0 var(--cap-light), 0 1px 1px color-mix(in srgb, var(--cap-skirt) 60%, transparent);
   transition: transform 75ms ease-out, box-shadow 75ms ease-out;
 }
-.audition .ab {
-  gap: 3px;
-  padding: 2px 2px 4px;
-  background: var(--chassis-well);
+/* A lit lip, a short vertical wall and a tight contact shadow place each
+   key on the chassis. The pressed state below removes the exposed wall. */
+.bench .play, .audition .memorySlot button:enabled {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--cap), white 9%), var(--cap) 60%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .50),
+    inset 0 -2px 0 var(--cap-skirt), 0 1px 2px rgb(0 0 0 / .24);
 }
-.audition .ab button { color: var(--ink); }
+.audition .memorySlot button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+.memorySlot :is(.recallSetup, .storeSetup) kbd { margin: 0; }
+.slotIndex {
+  padding-right: 5px;
+  border-right: 1px solid var(--cap-rim);
+  font: 600 11px/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.audition .memorySlot:not(.empty) .recallSetup { border-radius: 4px 0 0 4px; }
+.audition .memorySlot:not(.empty) .storeSetup { border-radius: 0 4px 4px 0; border-left: 0; }
+.audition .ab {
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--cap-rim);
+  border-radius: 5px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / .12);
+}
+.audition .ab button {
+  color: var(--ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), inset 0 -3px 0 var(--cap-skirt);
+}
+.audition .ab button:first-child { border-radius: 4px 0 0 4px; }
+.audition .ab button:last-child { border-radius: 0 4px 4px 0; border-left: 1px solid var(--cap-rim); }
+.audition .ab button:focus-visible { z-index: 1; }
 .bench .tuneKey:has(:checked), .audition .ab button[aria-pressed="true"],
-.memorySlot .recallSetup[aria-pressed="true"] {
+.audition .memorySlot .recallSetup[aria-pressed="true"] {
   color: var(--on-accent);
   background: var(--select);
   border-color: var(--cap-skirt);
@@ -3114,12 +3148,17 @@ main h1, main.wide h1 {
   --key-ink: var(--on-accent);
 }
 .bench .play.engaged, .bench .tuneKey:has(:checked),
-.audition .ab button[aria-pressed="true"], .memorySlot .recallSetup[aria-pressed="true"],
+.audition .ab button[aria-pressed="true"], .audition .memorySlot .recallSetup[aria-pressed="true"],
 .bench .play:enabled:active, .audition .ab button:enabled:active,
-.memorySlot button:enabled:active, .tuningDeck .tuneKey:not(:has(:disabled)):active,
+.audition .memorySlot button:enabled:active, .tuningDeck .tuneKey:not(:has(:disabled)):active,
 :is(.primary, .secondary, .measureAction):enabled:active {
   transform: translateY(1px);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / .22);
+}
+.audition .ab button:is([aria-pressed="true"], :enabled:active) {
+  transform: none;
+  padding-block: 2px 0;
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .38), inset 0 -1px 0 var(--cap-light);
 }
 .audition .ab button[aria-pressed="true"] .abDot { background: #77b6ff; }
 .audition .ab button[aria-pressed="true"] .abDot.after { background: #ff9a61; }
