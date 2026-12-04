@@ -1,5 +1,6 @@
 import { render } from "solid-js/web";
 import {
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -8,7 +9,6 @@ import {
   Show,
   onMount,
   onCleanup,
-  type JSX,
 } from "solid-js";
 import { Schema } from "effect";
 import {
@@ -47,6 +47,7 @@ import {
   predicted,
   bandResponse,
   type Band,
+  type Settings,
   type TargetId,
 } from "./profile";
 import { Curve, CutCurve } from "./Visual";
@@ -286,6 +287,11 @@ const vuGeom = (() => {
     },
   };
 })();
+const ShiftShortcut = (props: { hotkey: number | string }) => (
+  <span class="shortcutChord" aria-hidden="true">
+    <kbd>Shift</kbd><span>+</span><kbd>{props.hotkey}</kbd>
+  </span>
+);
 const TargetSpark = (props: { id: TargetId }) => (
   <svg class="targetSpark" viewBox="0 0 34 15" width="34" height="15" aria-hidden="true">
     <line x1="1" x2="33" y1="7.5" y2="7.5" class="sparkZero" />
@@ -399,7 +405,7 @@ function App() {
       next();
       return;
     }
-    setFollowup(undefined);
+    resetComparison();
     const previous = saved();
     if (previous && !isDemo()) {
       setBaselineMethod(previous.method ?? "sweep");
@@ -421,13 +427,65 @@ function App() {
   const plainTargets = targets.filter((t) => !("source" in t));
   const curveTargets = targets.filter((t) => "source" in t);
   const target = createMemo(() => targetLevels(settings().target));
-  // What each correction style would do here, so the list can show it before you pick.
-  const styleResults = createMemo(() =>
-    algorithms.map((a) => optimize(levels(), target(), { ...settings(), algorithm: a.id }, detail())),
-  );
+  // Reuse fits when recalling a setup or switching between its already computed styles.
+  let fittedStyles = new WeakMap<Settings, Band[][]>();
+  const styleResults = createMemo(() => {
+    const config = settings();
+    const baseline = levels();
+    const fine = detail();
+    return fittedStyles.get(config) ??
+      algorithms.map((a) => optimize(baseline, target(), { ...config, algorithm: a.id }, fine));
+  });
   // Every style is computed once for the previews; the chosen one is reused.
   const bands = createMemo(() => styleResults()[algorithms.findIndex((a) => a.id === settings().algorithm)] ?? []);
   const [trims, setTrims] = createSignal<number[]>(eqBands.map(() => 0));
+  type SetupSlot = { settings: Settings; trims: number[] };
+  const [slots, setSlots] = createSignal<(SetupSlot | null)[]>([null, null]);
+  const [selectedSlot, setSelectedSlot] = createSignal<number | null>(null);
+  const [slotNotice, setSlotNotice] = createSignal("");
+  function resetComparison() {
+    fittedStyles = new WeakMap();
+    setFollowup(undefined);
+    setSlots([null, null]);
+    setSelectedSlot(null);
+    setSlotNotice("");
+  }
+  const nameOfTarget = (id: TargetId) => targets.find((t) => t.id === id)!.name;
+  const targetName = () => nameOfTarget(settings().target);
+  function slotName(i: number) {
+    const saved = slots()[i];
+    if (!saved) return "Empty";
+    const style = algorithms.find((a) => a.id === saved.settings.algorithm)!.name;
+    return nameOfTarget(saved.settings.target) + " · " + style;
+  }
+  const slotMatches = (i: number) => {
+    const saved = slots()[i];
+    return selectedSlot() === i && !!saved &&
+      JSON.stringify(saved.settings) === JSON.stringify(settings()) &&
+      saved.trims.every((value, band) => value === trims()[band]);
+  };
+  function storeSetup(i: number) {
+    if (busy() || step() !== 2) return;
+    const snapshot = { settings: { ...settings() }, trims: [...trims()] };
+    fittedStyles.set(snapshot.settings, styleResults());
+    batch(() => {
+      setSlots(slots().map((slot, index) => index === i ? snapshot : slot));
+      setSelectedSlot(i);
+      setSlotNotice("Stored setup " + (i + 1));
+    });
+  }
+  function recallSetup(i: number) {
+    if (busy() || step() !== 2) return;
+    const saved = slots()[i];
+    if (!saved) return;
+    batch(() => {
+      setSettings(saved.settings);
+      setTrims(saved.trims);
+      setSelectedSlot(i);
+      setApplied(true);
+      setSlotNotice("");
+    });
+  }
   const trimBands = createMemo(() =>
     eqBands.flatMap((b, i) => (trims()[i] ? [{ frequency: b.hz, gain: trims()[i], q: trimQ }] : [])),
   );
@@ -457,7 +515,7 @@ function App() {
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      setNotice("Copied both setups");
+      setNotice("Copied graphic and parametric EQ values");
     } catch {
       setNotice("Copy failed. Select the table and copy it instead.");
     }
@@ -472,6 +530,18 @@ function App() {
     help!: HTMLDialogElement,
     audio: HTMLAudioElement | undefined,
     playback: ReturnType<typeof player> | undefined;
+  function audibleStatus() {
+    const prefix = playing() ? "Hearing " : "Paused · ";
+    if (!applied()) {
+      if (!filters().length) return prefix + "Original · No EQ changes";
+      const cue = window.matchMedia("(pointer: coarse)").matches ? "Choose Corrected" : "Press S";
+      return prefix + "Original · " + cue + " for " + targetName();
+    }
+    const i = selectedSlot();
+    const setup = i !== null && slotMatches(i) ? "Setup " + (i + 1) : "Corrected";
+    const style = algorithms.find((option) => option.id === settings().algorithm)!.name;
+    return prefix + setup + " · " + (filters().length ? targetName() + " · " + style : "No EQ changes");
+  }
   // Retune the live filters whenever the cuts change, so a new target is heard at once.
   createEffect(() => {
     const cuts = filters(), on = applied();
@@ -517,23 +587,50 @@ function App() {
     }
   };
   const refreshDevices = () => void refresh().catch(() => {});
+  async function startPlayback(media: HTMLAudioElement) {
+    if (media !== audio || media.paused) return;
+    setPlaying(true);
+    const requestedUrl = url();
+    try {
+      const engine = playback ??= player(media, output());
+      await engine.resume();
+      if (engine === playback && requestedUrl === url() && !media.paused) engine.set(filters(), applied());
+    } catch (error) {
+      if (media !== audio || requestedUrl !== url() || media.paused) return;
+      media.pause();
+      setError(error instanceof Error ? error.message : "Audio playback could not start.");
+    }
+  }
+  function playTrack(media: HTMLAudioElement) {
+    const requestedUrl = url();
+    void media.play().catch((error: unknown) => {
+      // Another selection, a pause, or leaving Tune can interrupt a pending play request.
+      if (audio !== media || url() !== requestedUrl || (error instanceof DOMException && error.name === "AbortError")) return;
+      setError("Playback could not start. Press Play to try again, or choose another track.");
+    });
+  }
   function togglePlay() {
     if (!audio || !url()) return;
-    if (audio.paused) void audio.play();
+    if (audio.paused) playTrack(audio);
     else audio.pause();
+  }
+  function chooseStyle(algorithm: Settings["algorithm"]) {
+    if (algorithm === settings().algorithm) return;
+    const updated = { ...settings(), algorithm };
+    fittedStyles.set(updated, styleResults());
+    setSettings(updated);
   }
   function nextTrack(step = 1) {
     const list = picks().length ? picks().map((p) => p.track) : tracks;
     const i = list.findIndex((t) => t.file === track()?.file);
-    selectTrack(list[(Math.max(i, step > 0 ? -1 : 0) + step + list.length) % list.length].file);
+    selectTrack(list[(Math.max(i, step > 0 ? -1 : 0) + step + list.length) % list.length].file, true);
   }
   onMount(() => {
-    // Left-hand map (QWERTY) so the right hand can stay on the mouse:
-    // G go, Shift+Q/E steps, A/B/S compare, Space play, Z/X seek, T track, 1-4 target.
-    // Q/E (sound ranges) live in Visual.tsx.
     const keys = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (help.open || e.altKey) return;
+      if (help.open || e.altKey || e.defaultPrevented || e.isComposing || el.isContentEditable) return;
+      const key = e.key.toLowerCase();
+      if (e.repeat && key !== "z" && key !== "x") return;
       const go = () => {
         const primary = document.querySelector<HTMLButtonElement>("[data-main]");
         if (primary && !primary.disabled) {
@@ -543,10 +640,36 @@ function App() {
       };
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") return go();
       if (e.metaKey || e.ctrlKey) return;
+      if (key === "escape" && el instanceof HTMLSelectElement && step() === 2 && !busy()) {
+        document.getElementById("audition-play")?.focus();
+        return;
+      }
       if (el.closest("textarea, select, input:not([type=radio]):not([type=checkbox]):not([type=range])")) return;
       if (e.key === "Escape" && busy()) return stop();
+      if (step() === 2 && !busy()) {
+        // Shift changes the printed character. Use the number-row position for both banks.
+        const digit = /^Digit([1-6])$/.exec(e.code)?.[1] ?? (/^[1-6]$/.test(key) ? key : undefined);
+        if (digit) {
+          const index = Number(digit) - 1;
+          if (!e.shiftKey) chooseStyle(algorithms[index].id);
+          else if (plainTargets[index]) setSettings({ ...settings(), target: plainTargets[index].id });
+          else return;
+          e.preventDefault();
+          return;
+        }
+        if (key === "v" || key === "b") {
+          e.preventDefault();
+          const i = key === "v" ? 0 : 1;
+          if (e.shiftKey) storeSetup(i);
+          else recallSetup(i);
+          return;
+        }
+        if (key === "l" && !e.shiftKey) {
+          document.getElementById("audition-play")?.focus();
+          return;
+        }
+      }
       if (e.key === "?") return help.showModal();
-      const key = e.key.toLowerCase();
       if (e.shiftKey && (key === "q" || key === "e")) {
         const i = step() + (key === "q" ? -1 : 1);
         if (i >= 0 && i <= unlocked() && i < steps.length && !busy()) navigate(i);
@@ -556,9 +679,8 @@ function App() {
       if (e.shiftKey) return;
       if (key === "g") return go();
       if (step() !== 2 || busy()) return;
-      if (/^[1-4]$/.test(key)) setSettings({ ...settings(), target: plainTargets[Number(key) - 1].id });
       // Left hand on the home row: A original, S corrected, D flip, F next track.
-      else if (key === "a") apply(false);
+      if (key === "a") apply(false);
       else if (key === "s" && filters().length) apply(true);
       else if (key === "d" && filters().length) apply(!applied());
       else if (key === "f") nextTrack();
@@ -636,7 +758,7 @@ function App() {
     setTone(false);
     setHeard(false);
     setName("");
-    setFollowup(undefined);
+    resetComparison();
     setLevels([]);
     setDetail(null);
     setCorrelation(null);
@@ -694,7 +816,7 @@ function App() {
         } else {
           setBaselineMethod(method());
           setDemo(false);
-          setFollowup(undefined);
+          resetComparison();
           setLevels(result.levels);
           setDetail(result.detail);
           setCorrelation(result.correlation);
@@ -743,13 +865,18 @@ function App() {
     setError("");
   }
   const track = () => tracks.find((t) => url() === trackUrl(t.file));
-  function selectTrack(file: string) {
+  function selectTrack(file: string, keepPlaying = false) {
     if (track()?.file === file) return;
+    const continuePlaying = keepPlaying && audio && !audio.paused && !audio.ended;
     audio?.pause();
     if (url().startsWith("blob:")) URL.revokeObjectURL(url());
     setFileName("");
     setError("");
     setUrl(trackUrl(file));
+    if (continuePlaying && audio) {
+      audio.load();
+      playTrack(audio);
+    }
   }
   function apply(on: boolean) {
     setApplied(on);
@@ -827,7 +954,6 @@ function App() {
     });
     onCleanup(dispose);
   });
-  const targetName = () => targets.find((t) => t.id === settings().target)?.name;
   const source = () =>
     isDemo()
       ? "Example room"
@@ -853,73 +979,15 @@ function App() {
     if (i === 1) return isDemo() ? "Example" : reused() ? "Saved" : "";
     return "";
   };
-  // A compact radio row: the description shows only for the chosen option.
-  const Choice = (props: {
-    group: string;
-    value: string;
-    checked: boolean;
-    onPick: () => void;
-    title: string;
-    detail?: string;
-    technical?: string;
-    visual?: JSX.Element;
-    meta?: string;
-    keycap?: string;
-    tags?: string;
-  }) => (
-    <label class="choice">
-      <input type="radio" name={props.group} value={props.value} checked={props.checked} onChange={props.onPick} />
-      <span class="choiceBody">
-        <span class="choiceHead">
-          <strong>{props.title}</strong>
-          <Show when={props.meta}>
-            <span class="choiceMeta num">{props.meta}</span>
-          </Show>
-          <Show when={props.visual}>{props.visual}</Show>
-          <Show when={props.keycap}>
-            <kbd aria-hidden="true">{props.keycap}</kbd>
-          </Show>
-        </span>
-        <Show when={props.tags}>
-          <span class="choiceTags">{props.tags}</span>
-        </Show>
-        <Show when={props.checked && props.detail}>
-          <small>{props.detail}</small>
-        </Show>
-        <Show when={props.checked && props.technical}>
-          <small class="tech">{props.technical}</small>
-        </Show>
-      </span>
-    </label>
-  );
+  const selectedTarget = () => targets.find((t) => t.id === settings().target)!;
+  const selectedStyle = () => algorithms.find((a) => a.id === settings().algorithm)!;
   const TargetChoice = (t: (typeof targets)[number], key?: number) => (
-    <Choice
-      keycap={key ? String(key) : undefined}
-      tags={"Good for " + t.genres}
-      group="target"
-      value={t.id}
-      checked={settings().target === t.id}
-      onPick={() => setSettings({ ...settings(), target: t.id })}
-      title={t.name}
-      detail={t.use}
-      technical={t.technical}
-      visual={<TargetSpark id={t.id} />}
-    />
-  );
-  const StyleChoice = (a: (typeof algorithms)[number], i: number) => (
-    <Choice
-      group="algorithm"
-      value={a.id}
-      checked={settings().algorithm === a.id}
-      onPick={() => setSettings({ ...settings(), algorithm: a.id })}
-      title={a.name}
-      detail={a.use}
-      technical={a.technical}
-      meta={(() => {
-        const r = styleResults()[i];
-        return r.length ? r.length + (r.length === 1 ? " cut · " : " cuts · ") + gain(Math.min(...r.map((b) => b.gain))) : "No cuts";
-      })()}
-    />
+    <label class="tuneKey">
+      <input type="radio" name="target" aria-keyshortcuts={key ? "Shift+" + key : undefined} value={t.id} checked={settings().target === t.id}
+        onChange={() => setSettings({ ...settings(), target: t.id })} />
+      <span class="tuneKeyTop"><TargetSpark id={t.id} /><Show when={key}><ShiftShortcut hotkey={key!} /></Show></span>
+      <strong>{t.name}</strong>
+    </label>
   );
   const Meter = () => {
     const active = () => level() > -100;
@@ -997,7 +1065,7 @@ function App() {
     <div class="actions">
       <Show when={step() === 0 && !ready() && !busy()}>
         <button class="tertiary" onClick={skipStep}>
-          <SkipForward size={16} /> Skip setup checks
+          <SkipForward size={16} /> Go straight to measurement
         </button>
         <p class="hint actionsHint">
           {!name() ? "Check the microphone" : !tone() ? "Play the test tone" : "Confirm you heard the tone"} to continue.
@@ -1064,7 +1132,7 @@ function App() {
           <div class="tools">
             <button class="demo" classList={{ on: isDemo() }} onClick={mode}>
               <FlaskConical size={16} />
-              {isDemo() ? "Exit demo" : "Demo"}
+              {isDemo() ? "Exit demo" : "Hear an example"}
             </button>
             <button
               class="icon"
@@ -1229,7 +1297,14 @@ function App() {
         <Show when={step() === 2}>
           <div class="session">
             <div class="sessionIntro">
-              <h1 tabindex="-1">{titles[2]}</h1>
+              <div class="sessionTitle">
+                <h1 tabindex="-1">{titles[2]}</h1>
+                <Show when={!isDemo()}>
+                  <button class="tertiary small" onClick={measureRoom} title="Return to Measure. Your current result stays until a new measurement finishes.">
+                    <Radio size={15} /> Measure again
+                  </button>
+                </Show>
+              </div>
               <p class="meta">
                 <Show when={isDemo()} fallback={source()}>
                   <span class="badge"><FlaskConical size={13} /> Example room</span>
@@ -1246,120 +1321,250 @@ function App() {
                 </Show>
               </p>
             </div>
-            <Show when={!isDemo()}>
-              <div class="remeasure">
-                <p class="remeasureDesc">
-                  Returns to Measure to record a new baseline without cuts. Your current curve, target and settings stay until a new measurement finishes.
-                </p>
-                <button class="measureAction" onClick={measureRoom}>
-                  <Radio size={16} /> Measure again
-                </button>
-              </div>
-            </Show>
           </div>
           <div class="bench">
-            <div class="mainColumn">
-              <section class="scope" aria-label="Listen and compare">
-                <div class="player">
-                  <button
-                    class="play"
-                    style={{ "--progress": (duration() ? (time() / duration()) * 100 : 0) + "%" }}
-                    classList={{ active: playing() }}
-                    aria-label={playing() ? "Pause" : "Play"}
-                    aria-keyshortcuts="Space"
-                    disabled={!url()}
-                    onClick={togglePlay}
-                  >
-                    <span class="playFace">{playing() ? <Pause size={18} /> : <Play size={18} />}</span>
-                  </button>
-                  <div class="trackPick">
-                    <select aria-label="Track" aria-keyshortcuts="F Shift+F" onChange={(e) => selectTrack(e.currentTarget.value)}>
-                      <Show when={fileName() && !track()}>
-                        <option value="" selected>{fileName()}</option>
-                      </Show>
-                      <Show when={picks().length}>
-                        <optgroup label="Best for hearing your cuts">
-                          <For each={picks()}>
-                            {({ track: pick, hz }) => (
-                              <option value={pick.file} selected={track()?.file === pick.file}>
-                                {pick.title} · {hz < 160 ? "deep beats" : hz < 500 ? "low notes" : "middle notes"}
-                              </option>
-                            )}
-                          </For>
-                        </optgroup>
-                      </Show>
-                      <For each={genres}>
-                        {(genre) => (
-                          <optgroup label={genre}>
-                            <For each={tracks.filter((t) => t.genre === genre && !picks().some((p) => p.track.file === t.file))}>
-                              {(t) => <option value={t.file} selected={track()?.file === t.file}>{t.title}</option>}
-                            </For>
-                          </optgroup>
+            <section class="player" aria-label="Audio player">
+              <button
+                id="audition-play"
+                class="play"
+                aria-label={playing() ? "Pause" : "Play"}
+                aria-keyshortcuts="Space"
+                disabled={!url()}
+                onClick={togglePlay}
+              >
+                {playing() ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                <span>{playing() ? "Pause" : "Play"}</span>
+                <kbd aria-hidden="true">Space</kbd>
+              </button>
+              <div class="trackPick">
+                <select aria-label="Track" aria-keyshortcuts="F Shift+F" onChange={(e) => selectTrack(e.currentTarget.value)}>
+                  <Show when={fileName() && !track()}>
+                    <option value="" selected>{fileName()}</option>
+                  </Show>
+                  <Show when={picks().length}>
+                    <optgroup label="Best for hearing your cuts">
+                      <For each={picks()}>
+                        {({ track: pick, hz }) => (
+                          <option value={pick.file} selected={track()?.file === pick.file}>
+                            {pick.title} · {hz < 160 ? "deep beats" : hz < 500 ? "low notes" : "middle notes"}
+                          </option>
                         )}
                       </For>
-                    </select>
-                  </div>
-                  <label class="tertiary fileButton" title="Play a file from this device">
-                    <FileAudio size={16} /> <span class="fileLabel">Your file</span>
-                    <input type="file" accept="audio/*" onChange={(e) => loadFile(e.currentTarget.files?.[0])} />
-                  </label>
-                  <div class="scrubRow">
-                    <span class="time num">{clock(time())}</span>
-                    <input
-                      class="scrub"
-                      type="range"
-                      min="0"
-                      max={duration() || 1}
-                      step="0.1"
-                      value={time()}
-                      disabled={!duration()}
-                      style={{ "--progress": (duration() ? (time() / duration()) * 100 : 0) + "%" }}
-                      aria-label="Playback position"
-                      aria-valuetext={clock(time()) + " of " + clock(duration())}
-                      onInput={(e) => audio && (audio.currentTime = Number(e.currentTarget.value))}
-                    />
-                    <span class="time num">{clock(duration())}</span>
-                  </div>
-                  <div class="ab" classList={{ on: applied() }} role="group" aria-label="Compare original and corrected sound">
-                    <button aria-pressed={!applied()} aria-keyshortcuts="A D" disabled={!url()} onClick={() => apply(false)}>
-                      <i class="abDot before" aria-hidden="true" /> Original <kbd aria-hidden="true">A</kbd>
-                    </button>
-                    <button aria-pressed={applied()} aria-keyshortcuts="S D" disabled={!url() || !filters().length} onClick={() => apply(true)}>
-                      <i class="abDot after" aria-hidden="true" /> Corrected <kbd aria-hidden="true">S</kbd>
-                    </button>
-                  </div>
-                  <audio
-                    ref={audio}
-                    src={url() || undefined}
-                    preload="metadata"
-                    onLoadedMetadata={() => {
-                      setDuration(audio!.duration || 0);
-                      if (resume.url === url() && resume.time) audio!.currentTime = resume.time;
-                      resume.time = 0;
-                    }}
-                    onTimeUpdate={() => setTime(audio!.currentTime)}
-                    onEmptied={() => {
-                      setTime(0);
-                      setDuration(0);
-                      setPlaying(false);
-                    }}
-                    onPause={() => setPlaying(false)}
-                    onError={() => {
-                      if (url()) setError("This file could not be played. Try a WAV or MP3 file.");
-                    }}
-                    onPlay={async () => {
-                      setPlaying(true);
-                      try {
-                        playback ??= player(audio!, output());
-                        await playback.resume();
-                        playback.set(filters(), applied());
-                      } catch (e) {
-                        audio!.pause();
-                        setError(e instanceof Error ? e.message : "Audio playback could not start.");
-                      }
-                    }}
-                  />
+                    </optgroup>
+                  </Show>
+                  <For each={genres}>
+                    {(genre) => (
+                      <optgroup label={genre}>
+                        <For each={tracks.filter((t) => t.genre === genre && !picks().some((p) => p.track.file === t.file))}>
+                          {(t) => <option value={t.file} selected={track()?.file === t.file}>{t.title}</option>}
+                        </For>
+                      </optgroup>
+                    )}
+                  </For>
+                </select>
+              </div>
+              <div class="scrubRow">
+                <span class="time num">{clock(time())}</span>
+                <input
+                  class="scrub"
+                  type="range"
+                  min="0"
+                  max={duration() || 1}
+                  step="0.1"
+                  value={time()}
+                  disabled={!duration()}
+                  style={{ "--progress": (duration() ? (time() / duration()) * 100 : 0) + "%" }}
+                  aria-label="Playback position"
+                  aria-valuetext={clock(time()) + " of " + clock(duration())}
+                  onInput={(e) => audio && (audio.currentTime = Number(e.currentTarget.value))}
+                />
+                <span class="time num">{clock(duration())}</span>
+              </div>
+              <label class="tertiary fileButton" title="Play a file from this device">
+                <FileAudio size={16} /> <span class="fileLabel">Your file</span>
+                <input type="file" accept="audio/*" onChange={(e) => loadFile(e.currentTarget.files?.[0])} />
+              </label>
+              <audio
+                ref={audio}
+                src={url() || undefined}
+                preload="metadata"
+                onLoadedMetadata={() => {
+                  setDuration(audio!.duration || 0);
+                  if (resume.url === url() && resume.time) audio!.currentTime = resume.time;
+                  resume.time = 0;
+                }}
+                onTimeUpdate={() => setTime(audio!.currentTime)}
+                onEmptied={() => {
+                  setTime(0);
+                  setDuration(0);
+                  setPlaying(false);
+                }}
+                onPause={() => setPlaying(false)}
+                onError={() => {
+                  if (url()) setError("This file could not be played. Try a WAV or MP3 file.");
+                }}
+                onPlay={(event) => void startPlayback(event.currentTarget)}
+              />
+            </section>
+            <section class="audition" aria-label="Sound and setup comparison">
+              <div class="auditionOutput">
+                <div class="auditionReadout">
+                  <p class="auditionStatus" role="status">{audibleStatus()}</p>
+                  <a class="chartJump" href="#room-response">View chart</a>
                 </div>
+                <div class="ab" classList={{ on: applied() }} role="group" aria-label="Compare original and corrected sound">
+                  <button aria-pressed={!applied()} aria-keyshortcuts="A D" disabled={!url()} onClick={() => apply(false)}>
+                    <i class="abDot before" aria-hidden="true" /> Original <kbd aria-hidden="true">A</kbd>
+                  </button>
+                  <button aria-pressed={applied()} aria-keyshortcuts="S D" disabled={!url() || !filters().length} onClick={() => apply(true)}>
+                    <i class="abDot after" aria-hidden="true" /> Corrected <kbd aria-hidden="true">S</kbd>
+                  </button>
+                </div>
+              </div>
+              <div class="auditionMemory">
+                <div class="memoryHeading">
+                  <h2>Compare setups</h2>
+                  <span role="status">{slotNotice() || "This session"}</span>
+                </div>
+                <div class="memorySlots">
+                  <For each={["V", "B"]}>{(key, index) => (
+                    <div class="memorySlot" classList={{ empty: !slots()[index()] }}>
+                      <Show when={slots()[index()]}>
+                        <button
+                          class="recallSetup"
+                          aria-label={"Recall setup " + (index() + 1)}
+                          aria-describedby={"setup-summary-" + index()}
+                          aria-keyshortcuts={key}
+                          aria-pressed={slotMatches(index()) && applied()}
+                          title={slotName(index())}
+                          disabled={!!busy()}
+                          onClick={() => recallSetup(index())}
+                        >
+                          Setup {index() + 1} <kbd aria-hidden="true">{key}</kbd>
+                        </button>
+                      </Show>
+                      <button
+                        class="storeSetup"
+                        aria-label={(slots()[index()] ? "Replace" : "Store") + " setup " + (index() + 1)}
+                        aria-keyshortcuts={"Shift+" + key}
+                        title={"Store current settings in setup " + (index() + 1) + " (Shift+" + key + ")"}
+                        disabled={!!busy()}
+                        onClick={() => storeSetup(index())}
+                      >
+                        {slots()[index()] ? "Replace" : "Store setup " + (index() + 1)}
+                        <Show when={!slots()[index()]}><ShiftShortcut hotkey={key!} /></Show>
+                      </button>
+                      <Show when={slots()[index()]}>
+                        <span class="slotSummary" id={"setup-summary-" + index()}>{slotName(index())}</span>
+                      </Show>
+                    </div>
+                  )}</For>
+                </div>
+              </div>
+            </section>
+            <section class="tuningDeck" aria-label="Listening targets and correction styles">
+              <section class="tunePicker" aria-labelledby="tune-target">
+                <header><h2 id="tune-target">Target</h2></header>
+                <div class="tuneOptions">
+                  <fieldset class="targetKeys" disabled={!!busy()}>
+                    <legend class="visuallyHidden">Listening target</legend>
+                    <For each={plainTargets}>{(t, i) => TargetChoice(t, i() + 1)}</For>
+                  </fieldset>
+                  <details class="tuneDetails" open={curveTargets.some((t) => t.id === settings().target)}>
+                    <summary>Published curves</summary>
+                    <fieldset class="targetKeys publishedKeys" disabled={!!busy()}>
+                      <legend class="visuallyHidden">Published target curves</legend>
+                      <For each={curveTargets}>{(t) => TargetChoice(t)}</For>
+                    </fieldset>
+                  </details>
+                  <details class="tuneDetails">
+                    <summary>About this target</summary>
+                    <p class="tuneNote">{selectedTarget().use}</p>
+                    <p class="hint">{selectedTarget().technical} · {selectedTarget().genres}</p>
+                    <Show when={selectedTarget()} keyed>{t => "source" in t &&
+                      <a class="hint" href={t.source} target="_blank" rel="noreferrer">Curve data source</a>}
+                    </Show>
+                  </details>
+                </div>
+              </section>
+              <section class="tunePicker" aria-labelledby="tune-style">
+                <header><h2 id="tune-style">Correction style</h2></header>
+                <div class="tuneOptions">
+                  <fieldset class="styleKeys" disabled={!!busy()}>
+                    <legend class="visuallyHidden">Correction style</legend>
+                    <For each={algorithms}>{(style, i) => {
+                      const fits = () => styleResults()[i()];
+                      return (
+                        <label class="tuneKey">
+                          <input type="radio" name="algorithm" value={style.id} checked={settings().algorithm === style.id}
+                            aria-keyshortcuts={String(i() + 1)} onChange={() => chooseStyle(style.id)} />
+                          <span class="tuneKeyTop"><strong>{style.name}</strong><kbd aria-hidden="true">{i() + 1}</kbd></span>
+                          <span class="tuneMeta">{fits().length ? fits().length + (fits().length === 1 ? " cut" : " cuts") + " · " + gain(Math.min(...fits().map(b => b.gain))) : "No cuts"}</span>
+                        </label>
+                      );
+                    }}</For>
+                  </fieldset>
+                  <details class="tuneDetails">
+                    <summary>About this style</summary>
+                    <p class="tuneNote">{selectedStyle().use}</p>
+                    <p class="hint">{selectedStyle().technical}</p>
+                  </details>
+                <details class="tuneDetails">
+                  <summary>
+                    Limits{" "}
+                    <span class="count">
+                      ±{settings().flatness} dB · {settings().maxHz >= 1000 ? settings().maxHz / 1000 + "k" : settings().maxHz} Hz ·{" "}
+                      {settings().maxBoost ? "+" + settings().maxBoost + " boost" : "cuts only"}
+                    </span>
+                  </summary>
+                  <fieldset class="limits" disabled={!!busy()}>
+                    <legend class="visuallyHidden">Limits</legend>
+                    {(() => {
+                      const field = <K extends "flatness" | "maxHz" | "maxCut" | "maxBoost" | "q" | "maxBands">(
+                        key: K,
+                        label: string,
+                        options: number[],
+                        text: (n: number) => string,
+                      ) => (
+                        <label>
+                          {label}
+                          <select value={settings()[key]} onChange={(e) => setSettings({ ...settings(), [key]: Number(e.currentTarget.value) })}>
+                            <For each={options}>{(n) => <option value={n} selected={settings()[key] === n}>{text(n)}</option>}</For>
+                          </select>
+                        </label>
+                      );
+                      return (
+                        <>
+                          {field("flatness", "Flatness, dB", [1, 1.5, 2, 3], (n) => "±" + n)}
+                          {field("maxHz", "Up to, Hz", [160, 250, 500, 1000, 2000, 4000], (n) => (n >= 1000 ? n / 1000 + "k" : String(n)))}
+                          {field("maxBands", "Bands", [3, 5, 8, 10], (n) => String(n))}
+                          {field("maxCut", "Deepest, dB", [3, 4, 6, 8, 10, 12], (n) => "−" + n)}
+                          {field("maxBoost", "Boost, dB", [0, 1, 2, 3], (n) => (n ? "+" + n : "None"))}
+                          {field("q", "Width (Q)", [0, 0.7, 1, 1.4, 2, 3, 4, 6], (n) => (n ? String(n) : "Auto"))}
+                        </>
+                      );
+                    })()}
+                  </fieldset>
+                  <p class="hint">
+                    Flatness and Bands steer Auto match. Boosts only fill wide, shallow dips below 300 Hz, never a narrow null. Above
+                    about 500 Hz one microphone spot is a poor guide, so keep “Up to” low unless you measured several spots.
+                  </p>
+                </details>
+                </div>
+              </section>
+            </section>
+            <section id="room-response" class="scope" tabindex="-1" aria-label="Room response">
+                <Curve
+                  levels={levels()}
+                  target={target()}
+                  checked={checkedLevels()}
+                  estimated={estimated()}
+                  bands={bands()}
+                  applied={applied()}
+                  activeBand={activeBand()}
+                  onBandHover={setActiveBand}
+                  spectrum={spectrum()}
+                />
                 <p class="cue">
                   {!filters().length
                     ? "No cuts with these settings, so Original and Corrected sound the same."
@@ -1377,17 +1582,6 @@ function App() {
                       </Show>
                   </small>
                 </p>
-                <Curve
-                  levels={levels()}
-                  target={target()}
-                  checked={checkedLevels()}
-                  estimated={estimated()}
-                  bands={bands()}
-                  applied={applied()}
-                  activeBand={activeBand()}
-                  onBandHover={setActiveBand}
-                  spectrum={spectrum()}
-                />
               </section>
               <section class="eq" aria-labelledby="eq-title">
                 <div class="eqHead">
@@ -1397,7 +1591,7 @@ function App() {
                     </h2>
                     <p class="hint">
                       {bands().length
-                        ? "The same room fix, two ways. Use the one your player has. Largest cut: " + gain(deepest().gain) + " at " + deepest().frequency + " Hz."
+                        ? "Choose the EQ your player has. Largest cut: " + gain(deepest().gain) + " at " + deepest().frequency + " Hz."
                         : "With these settings your room is already close to the target."}
                     </p>
                   </div>
@@ -1407,16 +1601,16 @@ function App() {
                     </Show>
                     <Show when={filters().length}>
                       <button class="secondary" onClick={copyCuts}>
-                        <Copy size={16} /> Copy
+                        <Copy size={16} /> Copy EQ values
                       </button>
                     </Show>
                     <button class="primary" data-main aria-keyshortcuts="G Control+Enter Meta+Enter" onClick={exportFile}>
-                      <Download size={16} /> Export profile <kbd class="onAccent" aria-hidden="true">G</kbd>
+                      <Download size={16} /> Export Roomform JSON <kbd class="onAccent" aria-hidden="true">G</kbd>
                     </button>
                   </div>
                 </div>
                 <div class="setup">
-                  <h3 class="setupTitle"><span class="setupNum num">1</span> Stereo, car or phone · graphic EQ</h3>
+                  <h3 class="setupTitle">Graphic EQ · stereo, car or phone</h3>
                     <GraphicEq
                       trims={trims()}
                       rec={recFaders()}
@@ -1426,8 +1620,8 @@ function App() {
                     />
                 </div>
                 <div class="setup">
-                  <h3 class="setupTitle"><span class="setupNum num">2</span> EQ app or plugin · parametric EQ</h3>
-                  <p class="hint">For Equalizer APO, Wavelet, AutoEQ-style apps or a DSP. Export saves a file they can load.</p>
+                  <h3 class="setupTitle">Parametric EQ · app or plugin</h3>
+                  <p class="hint">Enter the frequency, gain and Q for each filter in your player. The Roomform JSON file contains your measurement and correction settings.</p>
                 <Show when={bands().length}>
                   <CutCurve bands={bands()} trims={trimBands()} activeBand={activeBand()} onBandHover={setActiveBand} />
                   <table class="cutTable">
@@ -1496,91 +1690,6 @@ function App() {
                   </div>
                 </Show>
               </section>
-            </div>
-            <aside class="controls" aria-label="Correction settings">
-              <section class="side" aria-labelledby="side-target">
-                <header class="sideHead">
-                  <h2 id="side-target">Target</h2>
-                  <span class="sideValue">Pick by the music you play</span>
-                </header>
-                <fieldset class="sideList" disabled={!!busy()}>
-                  <legend class="visuallyHidden">Target</legend>
-                  <For each={plainTargets}>{(t, i) => TargetChoice(t, i() + 1)}</For>
-                </fieldset>
-                <details class="sideMore" open={curveTargets.some((t) => t.id === settings().target)}>
-                  <summary>Published curves <span class="count">{curveTargets.length}</span></summary>
-                  <fieldset class="sideList" disabled={!!busy()}>
-                    <legend class="visuallyHidden">Published curves</legend>
-                    <For each={curveTargets}>{(t) => TargetChoice(t)}</For>
-                  </fieldset>
-                  <Show when={targets.find((t) => t.id === settings().target && "source" in t)} keyed>
-                    {(preset) =>
-                      "source" in preset && (
-                        <a class="hint sideLink" href={preset.source} target="_blank" rel="noreferrer">Curve data source</a>
-                      )
-                    }
-                  </Show>
-                </details>
-              </section>
-              <section class="side" aria-labelledby="side-style">
-                <header class="sideHead">
-                  <h2 id="side-style">Correction style</h2>
-                  <span class="sideValue">How cuts are chosen</span>
-                </header>
-                <fieldset class="sideList" disabled={!!busy()}>
-                  <legend class="visuallyHidden">How Roomform chooses the cuts</legend>
-                  {StyleChoice(algorithms[0], 0)}
-                </fieldset>
-                <details class="sideMore" open={settings().algorithm !== algorithms[0].id}>
-                  <summary>Other styles <span class="count">{algorithms.length - 1}</span></summary>
-                  <fieldset class="sideList" disabled={!!busy()}>
-                    <legend class="visuallyHidden">Other correction styles</legend>
-                    <For each={algorithms.slice(1)}>{(a, i) => StyleChoice(a, i() + 1)}</For>
-                  </fieldset>
-                </details>
-                <details class="sideMore">
-                  <summary>
-                    Limits{" "}
-                    <span class="count">
-                      ±{settings().flatness} dB · {settings().maxHz >= 1000 ? settings().maxHz / 1000 + "k" : settings().maxHz} Hz ·{" "}
-                      {settings().maxBoost ? "+" + settings().maxBoost + " boost" : "cuts only"}
-                    </span>
-                  </summary>
-                  <fieldset class="limits" disabled={!!busy()}>
-                    <legend class="visuallyHidden">Limits</legend>
-                    {(() => {
-                      const field = <K extends "flatness" | "maxHz" | "maxCut" | "maxBoost" | "q" | "maxBands">(
-                        key: K,
-                        label: string,
-                        options: number[],
-                        text: (n: number) => string,
-                      ) => (
-                        <label>
-                          {label}
-                          <select value={settings()[key]} onChange={(e) => setSettings({ ...settings(), [key]: Number(e.currentTarget.value) })}>
-                            <For each={options}>{(n) => <option value={n} selected={settings()[key] === n}>{text(n)}</option>}</For>
-                          </select>
-                        </label>
-                      );
-                      return (
-                        <>
-                          {field("flatness", "Flatness, dB", [1, 1.5, 2, 3], (n) => "±" + n)}
-                          {field("maxHz", "Up to, Hz", [160, 250, 500, 1000, 2000, 4000], (n) => (n >= 1000 ? n / 1000 + "k" : String(n)))}
-                          {field("maxBands", "Bands", [3, 5, 8, 10], (n) => String(n))}
-                          {field("maxCut", "Deepest, dB", [3, 4, 6, 8, 10, 12], (n) => "−" + n)}
-                          {field("maxBoost", "Boost, dB", [0, 1, 2, 3], (n) => (n ? "+" + n : "None"))}
-                          {field("q", "Width (Q)", [0, 0.7, 1, 1.4, 2, 3, 4, 6], (n) => (n ? String(n) : "Auto"))}
-                        </>
-                      );
-                    })()}
-                  </fieldset>
-                  <p class="hint">
-                    Flatness and Bands steer Auto match. Boosts only fill wide, shallow dips below 300 Hz, never a narrow null. Above
-                    about 500 Hz one microphone spot is a poor guide, so keep “Up to” low unless you measured several spots.
-                  </p>
-                </details>
-              </section>
-            </aside>
           </div>
           <Show when={isDemo()}>
             <div class="remeasure end">
@@ -1610,16 +1719,20 @@ function App() {
           microphone together. Demo mode shows the same steps with an example room.
         </p>
         <h3>Keyboard</h3>
-        <p class="hint">Every shortcut sits under the left hand, so the right can stay on the mouse.</p>
+        <p class="hint">Play a track and press S to hear the correction. Use 1–6 to try different correction styles during the same passage. Store two setups to compare their targets, styles, limits and slider adjustments.</p>
         <dl class="shortcuts">
           <div><dt><kbd>G</kbd></dt><dd>Main action: continue, measure or export</dd></div>
           <div><dt><kbd>⇧</kbd> <kbd>Q</kbd> <kbd>E</kbd></dt><dd>Previous or next step</dd></div>
           <div><dt><kbd>Esc</kbd></dt><dd>Stop a running check</dd></div>
           <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
           <div><dt><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Original, corrected, flip between them</dd></div>
+          <div><dt><kbd>V</kbd> <kbd>B</kbd></dt><dd>Recall setup 1 or 2 with correction on</dd></div>
+          <div><dt><kbd>⇧ V</kbd> <kbd>⇧ B</kbd></dt><dd>Store current settings in setup 1 or 2</dd></div>
+          <div><dt><kbd>L</kbd></dt><dd>Focus the play button. From a closed dropdown, press Esc.</dd></div>
           <div><dt><kbd>Z</kbd> <kbd>X</kbd></dt><dd>Back or forward 5 seconds</dd></div>
           <div><dt><kbd>F</kbd> <kbd>⇧</kbd> <kbd>F</kbd></dt><dd>Next or previous track</dd></div>
-          <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Choose a target</dd></div>
+          <div><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Choose a correction style</dd></div>
+          <div><dt><kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>4</kbd></dt><dd>Choose a target</dd></div>
           <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Previous or next sound range on the chart</dd></div>
           <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Read values when the chart has focus</dd></div>
         </dl>
