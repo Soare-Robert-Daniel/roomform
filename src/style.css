@@ -3076,7 +3076,7 @@ main h1, main.wide h1 {
   --cap: #e4e5df;
   --cap-rim: #a9ada5;
   --cap-skirt: #92978d;
-  --cap-light: rgb(255 255 255 / .58);
+  --cap-light: rgb(255 255 255 / .27);
 }
 :root[data-theme="dark"] {
   --cap: #343a3b;
@@ -3095,7 +3095,7 @@ main h1, main.wide h1 {
   background: linear-gradient(175deg, color-mix(in srgb, var(--cap), white 5%), var(--cap) 55%);
   border: 1px solid var(--cap-rim);
   border-radius: 4px;
-  box-shadow: inset 0 1px 0 var(--cap-light), 0 2px 0 var(--cap-skirt), 0 3px 4px rgb(0 0 0 / .15);
+  box-shadow: inset 0 1px 0 var(--cap-light), 0 1px 1px color-mix(in srgb, var(--cap-skirt) 60%, transparent);
   transition: transform 75ms ease-out, box-shadow 75ms ease-out;
 }
 .audition .ab {
@@ -3118,8 +3118,8 @@ main h1, main.wide h1 {
 .bench .play:enabled:active, .audition .ab button:enabled:active,
 .memorySlot button:enabled:active, .tuningDeck .tuneKey:not(:has(:disabled)):active,
 :is(.primary, .secondary, .measureAction):enabled:active {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 3px rgb(0 0 0 / .26), inset 0 -1px 0 var(--cap-light);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .22);
 }
 .audition .ab button[aria-pressed="true"] .abDot { background: #77b6ff; }
 .audition .ab button[aria-pressed="true"] .abDot.after { background: #ff9a61; }
