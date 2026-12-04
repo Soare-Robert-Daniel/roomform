@@ -569,6 +569,7 @@ function App() {
     [duration, setDuration] = createSignal(0);
   let controller: AbortController | undefined,
     help!: HTMLDialogElement,
+    calibrationPreview!: HTMLDialogElement,
     audio: HTMLAudioElement | undefined,
     playback: ReturnType<typeof player> | undefined;
   function audibleStatus() {
@@ -669,7 +670,7 @@ function App() {
   onMount(() => {
     const keys = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (help.open || e.altKey || e.defaultPrevented || e.isComposing || el.isContentEditable) return;
+      if (calibrationPreview.open || help.open || e.altKey || e.defaultPrevented || e.isComposing || el.isContentEditable) return;
       const key = e.key.toLowerCase();
       if (e.repeat && key !== "z" && key !== "x") return;
       const go = () => {
@@ -898,21 +899,18 @@ function App() {
   }
   const [calibrationReport, setCalibrationReport] = createSignal("");
   const [calibrationStage, setCalibrationStage] = createSignal("");
-  const [calibrationOpen, setCalibrationOpen] = createSignal(false);
   const CalibrationButton = () => (
-    <button class="primary small" aria-expanded={calibrationOpen()} aria-controls="calibration-controls"
-      disabled={!!busy()} onClick={() => setCalibrationOpen(!calibrationOpen())}>
+    <button class="primary small calibrateKey" aria-haspopup="dialog" aria-controls="calibration-preview"
+      disabled={!!busy()} onClick={() => calibrationPreview.showModal()}>
       <Radio size={15} /> Auto calibrate
     </button>
   );
   const CalibrationPanel = () => (
-    <section class="calibrationPanel" id="calibration-controls" aria-label="Auto calibration" hidden={!calibrationOpen()}>
-      <p class="hint">Set a low volume and keep the microphone at your listening seat. Up to five logarithmic sweeps compare Original with correction styles for {targetName()}. Keep the speaker volume steady. Completion saves a fresh baseline, clears session setups and trims, and applies the verified result.</p>
-      <Show when={task() !== "calibration"} fallback={
+    <section class="calibrationPanel" aria-label="Auto calibration"
+      hidden={task() !== "calibration" && !calibrationReport() && !(errorAt() === "calibration" && error())}>
+      <Show when={task() === "calibration"}>
         <div class="calibrationActions"><button class="secondary" onClick={stop}>Stop</button>
           <span role="status">{calibrationStage()} · {busy()}</span></div>
-      }>
-        <button class="secondary" disabled={!!busy()} onClick={autoCalibrate}>Start calibration</button>
       </Show>
       <Show when={errorAt() === "calibration" && error()}><p role="alert" class="inlineError">{error()}</p></Show>
       <Show when={calibrationReport()}><p class="hint" role="status">{calibrationReport()}</p></Show>
@@ -1945,6 +1943,20 @@ function App() {
           </button>
         </footer>
       </main>
+      <dialog id="calibration-preview" ref={calibrationPreview} aria-labelledby="calibration-title">
+        <h2 id="calibration-title">Auto calibrate your room</h2>
+        <p>Place the microphone at your listening seat. Set a low speaker volume and keep it steady through up to five sweeps.</p>
+        <ol class="calibrationSteps">
+          <li><strong>Measure Original.</strong> A rising tone records the room with correction off.</li>
+          <li><strong>Compare corrections.</strong> Roomform tests up to three settings against your chosen target, {targetName()}.</li>
+          <li><strong>Verify the result.</strong> A repeat sweep checks the best improvement. If it doesn’t hold up, Roomform selects Original.</li>
+        </ol>
+        <p class="hint">Finishing saves a new baseline and clears your stored comparison setups and slider adjustments.</p>
+        <div class="calibrationChoices">
+          <button class="secondary" autofocus onClick={() => calibrationPreview.close()}>Cancel</button>
+          <button class="primary calibrateKey" onClick={() => { calibrationPreview.close(); void autoCalibrate(); }}>Start calibration</button>
+        </div>
+      </dialog>
       <dialog ref={help} aria-labelledby="guide-title">
         <h2 id="guide-title">Guide</h2>
         <p>

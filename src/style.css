@@ -3243,6 +3243,20 @@ main h1, main.wide h1 {
 .calibrationPanel { margin-bottom: 12px; padding: 10px 14px; border-inline-start: 3px solid var(--cap-skirt); background: var(--panel); color: var(--ink); font-size: 13px; }
 .calibrationPanel .hint { max-width: 80ch; margin: 3px 0 8px; }
 .calibrationPanel button { margin-bottom: 6px; }
+.primary.calibrateKey:enabled {
+  --cap: #ffb179;
+  --cap-rim: #b17650;
+  color: #261b14;
+  box-shadow: inset 0 1px 0 #ffdbbc, inset 0 -2px 0 #c87f4c, 0 1px 2px rgb(0 0 0 / .22);
+}
+.primary.calibrateKey:enabled:active {
+  box-shadow: inset 0 2px 3px rgb(83 42 17 / .38);
+  transform: translateY(1px);
+}
+.calibrationSteps { padding-inline-start: 22px; margin-block: 18px; }
+.calibrationSteps li { margin-block: 8px; padding-inline-start: 3px; }
+.calibrationSteps li::marker { font: 600 12px var(--mono); color: var(--muted); }
+.calibrationChoices { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .calibrationActions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
 .captureChart { margin: 8px 0 0; padding: 14px 16px 10px; border-radius: 5px; background: #222729; color: #eef0ea; }
 .captureChart figcaption, .captureChart figcaption > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; }
