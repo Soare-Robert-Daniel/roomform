@@ -266,8 +266,9 @@ export function player(el: HTMLAudioElement, output: string) {
       filters.forEach((f, i) => {
         const b = bands[i];
         if (b) {
-          f.frequency.value = b.frequency;
-          f.Q.value = b.q;
+          // Glide all three parameters when a slot is reassigned during playback.
+          f.frequency.setTargetAtTime(b.frequency, ctx.currentTime, 0.025);
+          f.Q.setTargetAtTime(b.q, ctx.currentTime, 0.025);
         }
         f.gain.setTargetAtTime(on && b ? b.gain : 0, ctx.currentTime, 0.025);
       }),
