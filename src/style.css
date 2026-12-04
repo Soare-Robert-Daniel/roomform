@@ -3317,6 +3317,29 @@ main h1, main.wide h1 {
   color: #202526;
 }
 :root[data-theme="dark"] .tuneKey:has(:checked) .tuneMeta { color: #70401f; }
+/* Print idle curves directly on the cap. Only the latched target lights up. */
+.targetKeys .tuneKey:not(:has(:checked)) .targetSpark {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+}
+.targetKeys .sparkZero { opacity: .24; }
+.bench .targetKeys .tuneKey:has(:checked) {
+  background: linear-gradient(#163d40, #255154);
+  border-color: #193b3c;
+  color: #fffaf0;
+}
+.bench .targetKeys .tuneKey:has(:checked) .targetSpark {
+  background: transparent;
+  box-shadow: none;
+  color: #ffcd94;
+}
+:root[data-theme="dark"] .bench .targetKeys .tuneKey:has(:checked) {
+  background: linear-gradient(#a7d2ca, #c0e0d6);
+  color: #132d2b;
+}
+:root[data-theme="dark"] .targetKeys .tuneKey:has(:checked) .targetSpark { color: #173c36; }
+.tuningDeck .targetKeys .tuneKey kbd { opacity: 1; }
 .styleKeys .tuneKey {
   border-bottom-width: 3px;
   border-bottom-color: var(--cap-rim);
