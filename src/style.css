@@ -64,20 +64,20 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #111315;
-  --panel: #181b1e;
-  --panel-inset: #131518;
-  --ink: #eeede8;
-  --muted: #a4a8a2;
-  --line: #292d32;
-  --line-strong: #40464e;
-  --accent: #eeede8;
+  --page: #181b1c;
+  --panel: #262a2b;
+  --panel-inset: #1c2021;
+  --ink: #f1efe8;
+  --muted: #bcc1ba;
+  --line: #424849;
+  --line-strong: #656e6c;
+  --accent: #d6d3c7;
   --on-accent: #121416;
   --signal: #f07a3c;
   --signal-ink: #f69a68;
   --signal-soft: #2a1d16;
   --select: #eeede8;
-  --select-soft: #24282d;
+  --select-soft: #343a39;
   --ok: #00b896;
   --ok-soft: #112a25;
   --error: #ff9c85;
@@ -3079,7 +3079,7 @@ main h1, main.wide h1 {
   --cap-light: rgb(255 255 255 / .27);
 }
 :root[data-theme="dark"] {
-  --cap: #343a3b;
+  --cap: #373d3e;
   --cap-rim: #505759;
   --cap-skirt: #141718;
   --cap-light: rgb(255 255 255 / .14);
@@ -3312,11 +3312,6 @@ main h1, main.wide h1 {
 }
 .tuneKey:has(:checked) :is(.targetSpark, .tuneMeta) { color: #ffc095; }
 .tuneKey:has(:checked) .targetSpark { background: #151a1b; }
-:root[data-theme="dark"] .bench .tuneKey:has(:checked) {
-  background: linear-gradient(#d7d9d3, #ebede7);
-  color: #202526;
-}
-:root[data-theme="dark"] .tuneKey:has(:checked) .tuneMeta { color: #70401f; }
 /* Print idle curves directly on the cap. Only the latched target lights up. */
 .targetKeys .tuneKey:not(:has(:checked)) .targetSpark {
   background: transparent;
@@ -3334,11 +3329,23 @@ main h1, main.wide h1 {
   box-shadow: none;
   color: #ffcd94;
 }
-:root[data-theme="dark"] .bench .targetKeys .tuneKey:has(:checked) {
-  background: linear-gradient(#a7d2ca, #c0e0d6);
-  color: #132d2b;
+/* Dark faceplates use a bronze recess for latched switches. A shared
+   luminous legend identifies the selection in either preset bank. */
+:root[data-theme="dark"] .tuningDeck .tuneKey {
+  --cap: #353b3c;
+  --cap-rim: #505756;
 }
-:root[data-theme="dark"] .targetKeys .tuneKey:has(:checked) .targetSpark { color: #173c36; }
+:root[data-theme="dark"] .bench .tuneKey:has(:checked),
+:root[data-theme="dark"] .audition :is(.ab button, .recallSetup)[aria-pressed="true"] {
+  background: linear-gradient(#42352c, #514135);
+  border-color: #b48965;
+  color: #fff1dc;
+  --key-ink: #fff1dc;
+  --key-edge: #ac927b;
+}
+:root[data-theme="dark"] .targetKeys .tuneKey:has(:checked) .targetSpark,
+:root[data-theme="dark"] .tuneKey:has(:checked) .tuneMeta { color: #ffca94; }
+:root[data-theme="dark"] .tuningDeck .styleKeys .tuneKey:has(:checked) { border-color: #b48965; }
 .tuningDeck .targetKeys .tuneKey kbd { opacity: 1; }
 .styleKeys .tuneKey {
   border-bottom-width: 3px;
