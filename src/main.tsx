@@ -353,6 +353,23 @@ function readTabState() {
   } catch { return null; }
 }
 
+// Keep chart jumps and keyboard focus below the pinned controls as labels wrap.
+function sizePlaybackDock(dock: HTMLDivElement) {
+  const update = () => {
+    const pinned = getComputedStyle(dock).position === "sticky" ? dock : dock.firstElementChild!;
+    document.documentElement.style.setProperty("--playback-height", pinned.getBoundingClientRect().height + "px");
+  };
+  const observer = new ResizeObserver(update);
+  onMount(() => {
+    observer.observe(dock);
+    observer.observe(dock.querySelector(".player")!);
+  });
+  onCleanup(() => {
+    observer.disconnect();
+    document.documentElement.style.removeProperty("--playback-height");
+  });
+}
+
 function App() {
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const [dark, setDark] = createSignal(systemTheme.matches);
@@ -1407,6 +1424,7 @@ function App() {
             </div>
           </div>
           <div class="bench">
+            <div class="playbackDock" ref={sizePlaybackDock}>
             <section class="player" aria-label="Audio player">
               <button
                 id="audition-play"
@@ -1548,6 +1566,7 @@ function App() {
                 </div>
               </div>
             </section>
+            </div>
             <section class="tuningDeck" aria-label="Listening targets and correction styles">
               <section class="tunePicker" aria-labelledby="tune-target">
                 <header><h2 id="tune-target">Target</h2></header>

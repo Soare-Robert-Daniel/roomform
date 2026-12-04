@@ -1025,9 +1025,6 @@ kbd.onAccent {
   min-width: 0;
 }
 .audition {
-  position: sticky;
-  top: 0;
-  z-index: 3;
   display: flex;
   align-items: flex-start;
   gap: 24px;
@@ -1135,14 +1132,11 @@ kbd.onAccent {
   .audition .ab { padding-block: 0; }
   .memoryHeading { margin-bottom: 2px; min-height: 0; }
 }
-@media (min-height: 521px) {
-  html:has(.audition) { scroll-padding-top: 146px; }
-}
-@media (min-height: 521px) and (max-width: 720px) {
-  html:has(.audition) { scroll-padding-top: 230px; }
-}
-@media (max-height: 520px) {
-  .audition { position: static; }
+html:has(.playbackDock) { scroll-padding-top: calc(var(--playback-height, 160px) + 8px); }
+.playbackDock { position: sticky; top: 0; z-index: 4; }
+@media (max-height: 560px), (max-width: 720px) and (max-height: 780px) {
+  .playbackDock { display: contents; position: static; }
+  .playbackDock .player { position: sticky; top: 0; z-index: 4; }
 }
 
 /* Retro Oscilloscope / CRT Scope + Hi-Fi Tape Deck Instrument */
@@ -3047,7 +3041,7 @@ main h1, main.wide h1 {
 .player .scrubRow { background: #191d1f; }
 .player .time { color: #e4e6d9; font-variant-numeric: tabular-nums; }
 .audition {
-  margin-top: -8px;
+  margin-top: 0;
   padding: 9px 14px 12px;
   color: var(--ink);
   background: var(--panel);
