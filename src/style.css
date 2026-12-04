@@ -2978,3 +2978,32 @@ dialog > p {
     flex-wrap: wrap;
   }
 }
+
+.limitBank {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line-strong);
+}
+.limitStrip {
+  flex-wrap: wrap;
+  padding: 3px 4px;
+  font-size: 13px;
+}
+.limitReadout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--muted);
+  font: 12px/1.45 var(--mono);
+}
+.limitStrip:hover { color: var(--select); }
+.limitBank .limits {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 4px 4px 0;
+  border: 0;
+}
+.limitBank .hint { margin: 6px 4px; }
+@media (max-width: 720px) {
+  .limitStrip { min-height: 44px; }
+  .limitBank .limits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

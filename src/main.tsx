@@ -56,6 +56,7 @@ import "./style.css";
 import { probes, type Probe } from "./probe";
 import { tracks, listeningPicks } from "./tracks";
 import { registerStudioTools } from "./webmcp";
+const formatLimitHz = (hz: number) => hz >= 1000 ? hz / 1000 + " kHz" : hz + " Hz";
 const genres = [...new Set(tracks.map((track) => track.genre))];
 const trackUrl = (file: string) => import.meta.env.BASE_URL + "music/" + file;
 const steps = ["Setup", "Measure", "Tune & listen"];
@@ -386,6 +387,7 @@ function App() {
     }
   });
   onCleanup(() => window.clearTimeout(peakTimer));
+  const [limitsOpen, setLimitsOpen] = createSignal(false);
   const [activeBand, setActiveBand] = createSignal<number | null>(null);
   const [spectrum, setSpectrum] = createSignal<number[] | null>(null);
   const [outLevel, setOutLevel] = createSignal(0);
@@ -1510,49 +1512,50 @@ function App() {
                     <p class="tuneNote">{selectedStyle().use}</p>
                     <p class="hint">{selectedStyle().technical}</p>
                   </details>
-                <details class="tuneDetails">
-                  <summary>
-                    Limits{" "}
-                    <span class="count">
-                      ±{settings().flatness} dB · {settings().maxHz >= 1000 ? settings().maxHz / 1000 + "k" : settings().maxHz} Hz ·{" "}
-                      {settings().maxBoost ? "+" + settings().maxBoost + " boost" : "cuts only"}
-                    </span>
-                  </summary>
-                  <fieldset class="limits" disabled={!!busy()}>
-                    <legend class="visuallyHidden">Limits</legend>
-                    {(() => {
-                      const field = <K extends "flatness" | "maxHz" | "maxCut" | "maxBoost" | "q" | "maxBands">(
-                        key: K,
-                        label: string,
-                        options: number[],
-                        text: (n: number) => string,
-                      ) => (
-                        <label>
-                          {label}
-                          <select value={settings()[key]} onChange={(e) => setSettings({ ...settings(), [key]: Number(e.currentTarget.value) })}>
-                            <For each={options}>{(n) => <option value={n} selected={settings()[key] === n}>{text(n)}</option>}</For>
-                          </select>
-                        </label>
-                      );
-                      return (
-                        <>
-                          {field("flatness", "Flatness, dB", [1, 1.5, 2, 3], (n) => "±" + n)}
-                          {field("maxHz", "Up to, Hz", [160, 250, 500, 1000, 2000, 4000], (n) => (n >= 1000 ? n / 1000 + "k" : String(n)))}
-                          {field("maxBands", "Bands", [3, 5, 8, 10], (n) => String(n))}
-                          {field("maxCut", "Deepest, dB", [3, 4, 6, 8, 10, 12], (n) => "−" + n)}
-                          {field("maxBoost", "Boost, dB", [0, 1, 2, 3], (n) => (n ? "+" + n : "None"))}
-                          {field("q", "Width (Q)", [0, 0.7, 1, 1.4, 2, 3, 4, 6], (n) => (n ? String(n) : "Auto"))}
-                        </>
-                      );
-                    })()}
-                  </fieldset>
-                  <p class="hint">
-                    Flatness and Bands steer Auto match. Boosts only fill wide, shallow dips below 300 Hz, never a narrow null. Above
-                    about 500 Hz one microphone spot is a poor guide, so keep “Up to” low unless you measured several spots.
-                  </p>
-                </details>
                 </div>
               </section>
+              <details class="limitBank" open={limitsOpen()} onToggle={e => setLimitsOpen(e.currentTarget.open)}>
+                <summary class="limitStrip">
+                  <strong>Correction limits</strong>
+                  <span class="limitReadout">
+                    <span>Up to {formatLimitHz(settings().maxHz)}</span>
+                    <span>Cut −{settings().maxCut} dB</span>
+                    <span>{settings().maxBoost ? "Boost +" + settings().maxBoost + " dB" : "Boost off"}</span>
+                    <span>±{settings().flatness} dB</span>
+                    <span>{settings().maxBands} bands</span>
+                    <span>Q {settings().q || "auto"}</span>
+                  </span>
+                </summary>
+                <fieldset class="limits" disabled={!!busy()}>
+                  <legend class="visuallyHidden">Limits</legend>
+                  {(() => {
+                    const field = <K extends "flatness" | "maxHz" | "maxCut" | "maxBoost" | "q" | "maxBands">(
+                      key: K,
+                      label: string,
+                      options: number[],
+                      text: (n: number) => string,
+                    ) => (
+                      <label>
+                        {label}
+                        <select value={settings()[key]} onChange={(e) => setSettings({ ...settings(), [key]: Number(e.currentTarget.value) })}>
+                          <For each={options}>{(n) => <option value={n} selected={settings()[key] === n}>{text(n)}</option>}</For>
+                        </select>
+                      </label>
+                    );
+                    return (
+                      <>
+                        {field("maxHz", "Correct up to", [160, 250, 500, 1000, 2000, 4000], formatLimitHz)}
+                        {field("maxCut", "Maximum cut", [3, 4, 6, 8, 10, 12], (n) => "−" + n + " dB")}
+                        {field("flatness", "Flatness goal", [1, 1.5, 2, 3], (n) => n + " dB")}
+                        {field("maxBands", "Band limit", [3, 5, 8, 10], String)}
+                        {field("maxBoost", "Maximum boost", [0, 1, 2, 3], (n) => n ? "+" + n + " dB" : "Cuts only")}
+                        {field("q", "Filter width (Q)", [0, 0.7, 1, 1.4, 2, 3, 4, 6], (n) => n ? String(n) : "Auto")}
+                      </>
+                    );
+                  })()}
+                </fieldset>
+                <p class="hint">Band limit and boost apply to Auto match. Auto match and Closest match choose their own filter widths.</p>
+              </details>
             </section>
             <section id="room-response" class="scope" tabindex="-1" aria-label="Room response">
                 <Curve
