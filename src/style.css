@@ -3240,8 +3240,7 @@ main h1, main.wide h1 {
   .playbackDock .audition { margin-top: 0; }
   .eq .geqHead { flex-wrap: wrap; }
 }
-.calibrationPanel { grid-column: 1 / -1; color: var(--ink); font-size: 13px; }
-.calibrationPanel > summary { font-weight: 620; }
+.calibrationPanel { margin-bottom: 12px; padding: 10px 14px; border-inline-start: 3px solid var(--cap-skirt); background: var(--panel); color: var(--ink); font-size: 13px; }
 .calibrationPanel .hint { max-width: 80ch; margin: 3px 0 8px; }
 .calibrationPanel button { margin-bottom: 6px; }
 .calibrationActions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
@@ -3295,7 +3294,7 @@ main h1, main.wide h1 {
   grid-column: 1 / -1;
   border-top: 1px solid var(--line);
 }
-.tuneUtilities > details { grid-column: auto; min-width: 0; border: 0; }
+.tuneUtilities > details { grid-column: 1 / -1; min-width: 0; border: 0; }
 .tuneUtilities > details > summary {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -3320,9 +3319,6 @@ main h1, main.wide h1 {
 .limitReadout > span { white-space: nowrap; }
 .tuneUtilities .limits { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 0; }
 .tuneUtilities .hint { margin-inline: 0; }
-@media (min-width: 721px) {
-  .tuneUtilities .calibrationPanel { border-left: 1px solid var(--line); padding-left: 15px; }
-}
 @media (min-width: 901px) {
   .tuningDeck { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .tuningDeck .tuneKey { min-height: 64px; }

@@ -898,19 +898,25 @@ function App() {
   }
   const [calibrationReport, setCalibrationReport] = createSignal("");
   const [calibrationStage, setCalibrationStage] = createSignal("");
+  const [calibrationOpen, setCalibrationOpen] = createSignal(false);
+  const CalibrationButton = () => (
+    <button class="primary small" aria-expanded={calibrationOpen()} aria-controls="calibration-controls"
+      disabled={!!busy()} onClick={() => setCalibrationOpen(!calibrationOpen())}>
+      <Radio size={15} /> Auto calibrate
+    </button>
+  );
   const CalibrationPanel = () => (
-    <details class="calibrationPanel" open={!!calibrationReport()}>
-      <summary><strong>Auto calibration</strong></summary>
+    <section class="calibrationPanel" id="calibration-controls" aria-label="Auto calibration" hidden={!calibrationOpen()}>
       <p class="hint">Set a low volume and keep the microphone at your listening seat. Up to five logarithmic sweeps compare Original with correction styles for {targetName()}. Keep the speaker volume steady. Completion saves a fresh baseline, clears session setups and trims, and applies the verified result.</p>
       <Show when={task() !== "calibration"} fallback={
         <div class="calibrationActions"><button class="secondary" onClick={stop}>Stop</button>
           <span role="status">{calibrationStage()} · {busy()}</span></div>
       }>
-        <button class="secondary" disabled={!!busy()} onClick={autoCalibrate}><Radio size={15} /> Auto calibrate</button>
+        <button class="secondary" disabled={!!busy()} onClick={autoCalibrate}>Start calibration</button>
       </Show>
       <Show when={errorAt() === "calibration" && error()}><p role="alert" class="inlineError">{error()}</p></Show>
       <Show when={calibrationReport()}><p class="hint" role="status">{calibrationReport()}</p></Show>
-    </details>
+    </section>
   );
   async function autoCalibrate() {
     if (busy()) return;
@@ -1364,7 +1370,10 @@ function App() {
       </header>
       <main classList={{ wide: step() === 2 }}>
         <Show when={step() < 2}>
-          <h1 tabindex="-1">{titles[step()]}</h1>
+          <div class="sessionTitle">
+            <h1 tabindex="-1">{titles[step()]}</h1>
+            <Show when={step() === 1 && !isDemo()}><CalibrationButton /></Show>
+          </div>
           <p class="intro">
             {isDemo()
               ? step() === 0
@@ -1481,6 +1490,7 @@ function App() {
           </section>
         </Show>
         <Show when={step() === 1 && !isDemo()}>
+          <CalibrationPanel />
           <div class="probePanel">
           <fieldset class="probes" disabled={!!busy()}>
             <legend>Test sound</legend>
@@ -1507,7 +1517,6 @@ function App() {
           </Show>
           <Meter />
           <LiveCaptureChart />
-          <CalibrationPanel />
         </Show>
         <Show when={step() < 2}>
           <StepActions />
@@ -1517,6 +1526,7 @@ function App() {
             <div class="sessionIntro">
               <div class="sessionTitle">
                 <h1 tabindex="-1">{titles[2]}</h1>
+                <CalibrationButton />
                 <Show when={!isDemo()}>
                   <button class="tertiary small" disabled={!!busy()} onClick={measureRoom} title="Return to Measure. Your current result stays until a new measurement finishes.">
                     <Radio size={15} /> Measure again
@@ -1540,6 +1550,7 @@ function App() {
               </p>
             </div>
           </div>
+          <CalibrationPanel />
           <div class="bench">
             <div class="playbackDock" inert={task() === "calibration"} ref={sizePlaybackDock}>
             <section class="player" aria-label="Audio player">
@@ -1777,7 +1788,6 @@ function App() {
                 </fieldset>
                 <p class="hint">Band limit and boost apply to Auto match. Auto match and Closest match choose their own filter widths.</p>
               </details>
-              <CalibrationPanel />
               </div>
             </section>
             <section id="room-response" class="scope" tabindex="-1" aria-label="Room response">
