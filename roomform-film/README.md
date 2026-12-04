@@ -1,24 +1,24 @@
 # The People vs the Room
 
-A 95-second music-led courtroom film about Roomform. A flying record becomes a loudspeaker, the listening seat testifies, and the audience gets a blind vote. The walkthrough uses captures from Roomform’s example room. The listening comparison and the fitting demonstration use a simulated room.
+A 92-second guided listening film. Danse Macabre plays through the opening, fades into a logarithmic sweep, and returns for a single violin comparison. The walkthrough uses captures from Roomform’s example room. The guided audition and two-style experiment use simulated room responses.
 
 ## Screening cues
 
 | Time | Picture and sound |
 | --- | --- |
-| 0:15 | Roomform’s four-second logarithmic sweep. |
-| 0:29 | The same recorded riff twice. First a 480 Hz coloration, then a 900 Hz coloration. |
-| 0:41 | Two blind takes. The second removes both simulated peaks. |
-| 0:53 | Audience ballot, followed by a two-second alternating replay. |
-| 1:05 | A rotary range selector, moving-coil meter and response scope show four settings on the same four-second passage. |
-| 1:21 | An EQ slip prints the final Auto match filters. |
-| 1:28 | The band plays out. |
+| 0:12 | The orchestra begins a 2.84-second fade, and the sofa introduces the rising test tone. |
+| 0:15 | The measurement sweep rises from 30 Hz to 12 kHz. |
+| 0:29 | A four-second funk excerpt introduces a nasal resonance around 900 Hz. |
+| 0:37 | Listen for that ring in the violins. The same six-second phrase returns with correction at 0:43. |
+| 0:49 | Light touch and Auto match address the same two peaks on a continuous musical passage. Both use the Even balance target and a 1 kHz correction ceiling. |
+| 1:05 | A filter slip and illustrative phone player show how to open parametric EQ, add two bell filters and enable them. The entered gain changes the depth of the curve and the Q changes its width. |
+| 1:22.45 | The phone switch applies the two fitted filters to the recording in progress. |
 
 ## Filter bench
 
-The room model cascades +9 dB peaking filters at 480 Hz (Q 1.6) and 900 Hz (Q 3). The blind comparison contrasts that model with the dry recording, with a playback trim for comparable loudness.
+The violin comparison isolates one +9 dB peaking filter at 900 Hz (Q 3). The corrected version removes it. Playback trims match the loudness of the repeated recording.
 
-The four-way experiment runs the same modeled response through the app’s fitting logic. Sample the model with bandResponse at fineFs in src/profile.ts. Call optimize with the display and detail curves, the flat target and default settings except for algorithm and maxHz. Light touch at 500 Hz returns a 1 dB cut at 486 Hz. Auto match at 500 Hz returns a 9.5 dB cut at 480 Hz. At 1 kHz, Auto match returns two cuts, at 461 Hz and 981 Hz. The film uses the resulting frequency, gain and Q values for both audio and animation. The meter shows the deepest individual cut. The scope shows the combined room and correction response before playback loudness matching.
+The algorithm demonstration models two +9 dB peaks, at 480 Hz (Q 1.6) and 900 Hz (Q 3). Sample this response with bandResponse at fineFs in src/profile.ts. Call optimize with the display and detail curves, the flat target and default settings except for algorithm and maxHz (1 kHz). Light touch returned two narrow, shallow cuts, 486 Hz at −1 dB (Q 3.84) and 892 Hz at −1.5 dB (Q 5.76). Auto match returned 461 Hz at −7.4 dB (Q 1.99) and 981 Hz at −9.4 dB (Q 1.13). Identical parameters drive the sound, curve and phone walkthrough. The meter shows the deepest cut and the dial shows the higher filter’s Q. The graph shows the modeled room response, before playback loudness adjustments.
 
 ## Music credits
 

@@ -226,7 +226,7 @@ pub fn room(t: f32) -> Svgr<'static> {
         <path d="M0 -81h242l-1 75H68L40 19l2 -25H0Z" fill={PAPER} stroke={INK} stroke-width="5"/>
         {label(18,-27,38,INK,"Right here!")}
       </g>
-      {label(125,1026,56,INK,"Some notes get louder right where you sit.")}
+      {label(125,1026,56,INK,if t<4.4{"Some notes get louder right where you sit."}else{"Next, a rising tone measures the room."})}
       <g opacity={1.-ease(t,0.77,1.05)}>{single(t+6.,960.-550.*cone,540.+175.*cone,1205.-1151.*cone)}</g>
     </g>)
 }

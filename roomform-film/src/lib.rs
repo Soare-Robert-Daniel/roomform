@@ -1,6 +1,7 @@
 mod audition;
 mod exhibits;
 mod jury;
+mod phone;
 mod score;
 mod settings;
 mod trial;
@@ -23,6 +24,14 @@ fn music_pulse(t: f32, ctx: &FFramesContext<'_, '_>) -> f32 {
     (power.sqrt() * 4.).clamp(0., 1.)
 }
 
+// A travelling diagonal edge keeps small type readable on either side of the edit.
+fn wipe<'a>(previous: Svgr<'a>, next: Svgr<'a>, p: f32, id: &'static str) -> Svgr<'a> {
+    let edge = -90. + 2100. * p.clamp(0., 1.);
+    let mask = format!("M-200 0H{}L{} 1080H-200Z", edge + 75., edge - 75.);
+    svgr!(<g>{previous}<defs><clipPath id={id}><path d={mask}/></clipPath></defs>
+        <g clip-path={format!("url(#{id})")}>{next}</g></g>)
+}
+
 #[derive(Debug)]
 enum Act {
     Charge,
@@ -32,8 +41,6 @@ enum Act {
     Lineup,
     Instructions,
     Listen,
-    Vote,
-    Reveal,
     Settings,
     Export,
     Verdict,
@@ -49,9 +56,7 @@ impl Scene for Act {
             Calibrate => "Test the candidates",
             Lineup => "Meet the resonances",
             Instructions => "Jury instructions",
-            Listen => "Blind listening test",
-            Vote => "Cast your vote",
-            Reveal => "The replay",
+            Listen => "Listen for the ring",
             Settings => "The filter bench",
             Export => "Take the settings home",
             Verdict => "The verdict",
@@ -60,9 +65,10 @@ impl Scene for Act {
     fn duration(&self) -> Duration<'_> {
         Duration::Seconds(match self {
             Charge => 6.,
-            Witness | Export | Verdict => 7.,
-            Instructions | Vote => 4.,
-            Measure | Calibrate | Lineup | Reveal => 8.,
+            Witness | Verdict => 7.,
+            Export => 20.,
+            Lineup | Instructions => 4.,
+            Measure | Calibrate => 8.,
             Listen => 12.,
             Settings => 16.,
         })
@@ -76,6 +82,34 @@ impl Scene for Act {
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         let t = frame.seconds() as f32;
+        let current = self.draw(t, ctx);
+        let previous = match self {
+            Measure => Some((&Witness, 7.)),
+            Calibrate => Some((&Measure, 8.)),
+            Lineup => Some((&Calibrate, 8.)),
+            Instructions => Some((&Lineup, 4.)),
+            Listen => Some((&Instructions, 4.)),
+            Settings => Some((&Listen, 12.)),
+            Export => Some((&Settings, 16.)),
+            Verdict => Some((&Export, 20.)),
+            _ => None,
+        };
+        if let Some((previous, duration)) = previous.filter(|_| t < 0.4) {
+            let p = (t / 0.4).clamp(0., 1.);
+            let opacity = p * p * (3. - 2. * p);
+            return wipe(
+                previous.draw(duration - 1. / 30., ctx),
+                current,
+                opacity,
+                "sceneEdge",
+            );
+        }
+        current
+    }
+}
+
+impl Act {
+    fn draw<'a>(&'a self, t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         match self {
             Charge => trial::opening(t),
             Witness => trial::room(t),
@@ -84,10 +118,8 @@ impl Scene for Act {
             Lineup => witnesses::lineup(t, music_pulse(score::TAKE_OFFSET + t % 4., ctx)),
             Instructions => jury::instruction(t),
             Listen => audition::listen(t, ctx),
-            Vote => jury::vote(t),
-            Reveal => audition::reveal(t),
             Settings => settings::bench(t),
-            Export => jury::export(t),
+            Export => phone::enter(t),
             Verdict => trial::verdict(t),
         }
     }
@@ -120,8 +152,6 @@ impl Video for RoomformFilmVideo {
             &Lineup,
             &Instructions,
             &Listen,
-            &Vote,
-            &Reveal,
             &Settings,
             &Export,
             &Verdict,

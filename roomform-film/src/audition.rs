@@ -1,130 +1,124 @@
+// Fixed listening desk. The musical phrase and its time axis repeat with the A/B switch.
 use fframes::{FFramesContext, Svgr, svgr};
 use std::fmt::Write;
+use std::sync::OnceLock;
 
-const INK: &str = "#191424";
-const PAPER: &str = "#FFF0CE";
-const LIME: &str = "#D8FF43";
-const RED: &str = "#FF503B";
-const VIOLET: &str = "#8964F6";
+const INK: &str = "#1D2524";
+const ENAMEL: &str = "#E8E2CD";
+const WHITE: &str = "#FFF6DB";
+const SAGE: &str = "#8C9C8D";
+const AMBER: &str = "#FFB568";
+const GLASS: &str = "#15221E";
+const PHOSPHOR: &str = "#CEF1AE";
+const TRACK: &str = "danse-macabre.m4a";
 
-fn label(x: i32, y: i32, size: i32, color: &'static str, words: &'static str) -> Svgr<'static> {
-    svgr!(<text x={x} y={y} font-family="DM Sans" font-size={size} font-weight="500" fill={color}>{words}</text>)
+fn text(x: i32, y: i32, size: i32, fill: &'static str, words: &'static str) -> Svgr<'static> {
+    svgr!(<text x={x} y={y} font-family="DM Sans" font-weight="500" font-size={size} fill={fill}>{words}</text>)
 }
 
-fn spool(x: i32, t: f32, radius: f32) -> Svgr<'static> {
-    let holes = (0..6).map(|i| svgr!(<rect transform={format!("rotate({})", i * 60)} x="-9" y="-44" width="18" height="22" rx="4" fill={INK}/>)).collect::<Vec<_>>();
-    svgr!(<g transform={format!("translate({x} 255)")}>
-        <circle r={radius} fill="#574439" stroke={INK} stroke-width="8"/>
-        <circle r={radius-11.} fill="none" stroke="#846C52" stroke-width="3"/>
-        <g transform={format!("rotate({})", t*126.)}>
-            <circle r="57" fill={PAPER} stroke={INK} stroke-width="6"/>{holes}<circle r="18" fill={INK}/>
-        </g>
-    </g>)
+struct Phrase {
+    line: String,
+    levels: Vec<f32>,
+}
+fn phrase(ctx: &FFramesContext<'_, '_>) -> &'static Phrase {
+    static DATA: OnceLock<Phrase> = OnceLock::new();
+    DATA.get_or_init(|| {
+        let mut levels = vec![0.; 180];
+        if let Some(recording) = ctx.get_audio(TRACK) {
+            let first = (super::score::GUIDED_OFFSET * 30.).round() as usize;
+            let block = recording.sample_rate() as usize / 30;
+            for (i, power) in levels.iter_mut().enumerate() {
+                let samples = recording.get_frame_data(block, first + i, 30);
+                *power = (samples.iter().map(|s| s * s).sum::<f32>() / samples.len().max(1) as f32)
+                    .sqrt();
+            }
+        }
+        let max = levels.iter().copied().fold(0.001, f32::max);
+        for level in &mut levels {
+            *level = (*level / max).sqrt();
+        }
+        let mut line = String::new();
+        for (i, &height) in levels.iter().enumerate() {
+            let x = 190. + i as f32 * 968. / 179.;
+            let h = 2. + height * 81.;
+            let _ = write!(line, "M{x:.1} {:.1}v{:.1} ", 580. - h, 2. * h);
+        }
+        Phrase { line, levels }
+    })
 }
 
 pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
-    let second = t >= 6.;
-    let age = t % 6.;
-    let accent = LIME;
-    let side = if second { "2" } else { "1" };
-    // Display the same source waveform for both takes so the graphic cannot reveal the vote.
-    let data = ctx
-        .get_audio("funkorama.m4a")
-        .map(|a| {
-            a.get_frame_data(
-                1400,
-                ((super::score::TAKE_OFFSET + age) * 30.).round() as usize,
-                30,
-            )
-        })
-        .unwrap_or(&[]);
-    let mut trace = String::new();
-    for (i, &v) in data.iter().step_by(8).enumerate() {
-        let _ = write!(
-            trace,
-            "{} {:.1} {:.1} ",
-            if i == 0 { "M" } else { "L" },
-            94. + i as f32 * 3.9,
-            905. - v * 118.
-        );
-    }
-    let tilt = -4.;
-    let screws = [(34,34),(866,34),(34,475),(866,475)].map(|(x,y)| svgr!(<g transform={format!("translate({x} {y})")}><circle r="12" fill={PAPER}/><path d="M-7 0H7M0 -7V7" stroke={INK} stroke-width="3"/></g>));
-    let ribbon = (0..15).map(|i|svgr!(<rect x={i*135-110} y="0" width="43" height="45" transform="skewX(-35)" fill={INK}/>)).collect::<Vec<_>>();
+    let correction = t >= 6.;
+    let phrase = phrase(ctx);
+    let elapsed = t % 6.;
+    let level = phrase.levels[((elapsed * 30.) as usize).min(179)];
+    let progress = elapsed / 6.;
+    let cursor = 190. + 968. * progress;
+    let slide = ((t - 5.88) / 0.28).clamp(0., 1.);
+    let glide = slide * slide * (3. - 2. * slide);
+    let angle = -36. + 72. * glide;
+    let ticks=(0..=24).map(|i|{
+        let x=190.+968.*i as f32/24.;
+        let big=i%4==0;
+        svgr!(<path d={format!("M{x:.1} 712v{}",if big{15}else{6})} stroke={SAGE} stroke-width="2"/>)
+    }).collect::<Vec<_>>();
+    let dial_ticks=(0..=12).map(|i|{
+        let a=-48.+i as f32*8.;
+        svgr!(<g transform={format!("rotate({a} 1502 594)")}><path d={if i%3==0{"M1502 428v14"}else{"M1502 432v8"}} stroke={INK} stroke-width={if i%3==0{5}else{2}}/></g>)
+    }).collect::<Vec<_>>();
+    let range_marks=(0..7).map(|i|svgr!(<path d={format!("M{} 495v170",190+i*161)} stroke="#31433B" stroke-width="2"/>)).collect::<Vec<_>>();
+    let grille = (0..14)
+        .map(|i| svgr!(<rect x={1413+i*21} y="222" width="8" height="31" rx="4" fill="#777B6A"/>))
+        .collect::<Vec<_>>();
+    let cue = if correction {
+        "Hear how the next notes separate."
+    } else {
+        "Listen for the nasal ring on the violin."
+    };
+    let status = match t as i32 {
+        3 => "Correction in 3…",
+        4 => "Correction in 2…",
+        5 => "Correction in 1…",
+        6.. => "Same phrase, correction on.",
+        _ => "Original room sound.",
+    };
+    let light = if correction { PHOSPHOR } else { AMBER };
+    let screws=[(119,221),(1801,221),(119,829),(1801,829)].map(|(x,y)|svgr!(<g transform={format!("translate({x} {y})")}><circle r="9" fill="#939183"/><path d="M-5 3l10 -6" stroke={INK} stroke-width="2"/></g>));
     svgr!(<g>
-      <rect width="1920" height="1080" fill={PAPER}/>
-      <path d="M1080 0H1920V1080H840Z" fill={VIOLET}/>
-      <g transform="translate(0 29)"><rect width="1920" height="45" fill={accent}/>{ribbon}</g>
-      {label(88,208,38,INK,"THE LISTENING TEST     /     SIMULATED ROOM")}
-      {label(81,405,132,INK,if second{"Take two."}else{"Take one."})}
-      {label(90,513,51,INK,"Listen for the knock")}
-      {label(90,583,51,INK,"and the nasal ring.")}
-      <rect x="92" y="672" width="76" height="70" rx="9" fill={INK}/>
-      {label(111,725,51,PAPER,side)} {label(190,722,36,INK,"Blind audition")}
-      <path d="M94 905H780" stroke={INK} stroke-width="2"/><path d={trace} fill="none" stroke={INK} stroke-width="6"/>
-      <g transform={format!("translate(910 273) rotate({tilt} 450 250)")}>
-        <rect x="15" y="25" width="900" height="510" rx="30" fill={INK}/>
-        <rect width="900" height="510" rx="30" fill={accent} stroke={INK} stroke-width="12"/>
-        <rect x="49" y="43" width="802" height="335" rx="21" fill={PAPER} stroke={INK} stroke-width="7"/>
-        {label(84,118,48,INK,if second{"WITNESS TAPE   /   02"}else{"WITNESS TAPE   /   01"})}
-        <path d="M65 142H836" stroke={INK} stroke-width="6"/>
-        <rect x="122" y="158" width="656" height="194" rx="95" fill={INK}/>
-        {spool(252,t,86.-3.*age)} {spool(649,t,67.+3.*age)}
-        <path d="M324 261H577" stroke={accent} stroke-width="4"/>
-        <path d="M148 504L198 405H702L753 504Z" fill={VIOLET} stroke={INK} stroke-width="7"/>
-        <circle cx="252" cy="471" r="13" fill={INK}/><circle cx="650" cy="471" r="13" fill={INK}/>
-        {label(324,469,37,INK,"JURY COPY")}{Vec::from(screws)}
+      <rect width="1920" height="1080" fill="#353C37"/>
+      <path d="M0 0h1920v105H0Z" fill={INK}/>
+      {text(98,72,37,WHITE,"ROOMFORM    /    LISTENING DESK")}
+      {text(1488,72,37,SAGE,"SIMULATED ROOM")}
+      <rect x="83" y="185" width="1756" height="687" rx="25" fill="#151B18"/>
+      <rect x="83" y="177" width="1756" height="677" rx="25" fill={ENAMEL}/>
+      <path d="M109 181h1705" stroke="#FFFAE7" stroke-width="4"/>{Vec::from(screws)}{grille}
+      {text(153,257,50,INK,"Danse Macabre")}
+      {text(154,304,31,"#575E53","Violins   /   six-second phrase")}
+      <rect x="148" y="354" width="1057" height="433" rx="14" fill="#AEB09E"/>
+      <rect x="151" y="359" width="1051" height="427" rx="11" fill={GLASS}/>
+      {text(190,442,41,WHITE,status)}
+      {range_marks}<path d="M190 580H1158" stroke="#617768" stroke-width="2"/>
+      <path d={phrase.line.as_str()} fill="none" stroke="#829686" stroke-width="3.1"/>
+      <path d={format!("M{cursor} 484v202")} stroke={light} stroke-width="4"/>
+      <circle cx={cursor} cy={580.} r={5.+level*3.} fill={light}/>
+      <path d="M190 712H1158" stroke={SAGE} stroke-width="2"/>{ticks}
+      {text(190,759,26,SAGE,"0:00")}{text(1103,759,26,SAGE,"0:06")}
+      <path d="M1262 348v437" stroke="#AAA998" stroke-width="2"/>
+      {text(1362,371,36,INK,"ROOM CORRECTION")}
+      {dial_ticks}
+      <g transform="translate(1502 597)">
+        <circle cy="10" r="127" fill="#929282"/><circle r="128" fill={INK}/>
+        <circle cy="-3" r="116" fill="#4B554C"/><circle cy="-3" r="99" fill="#38443B"/>
       </g>
-      <rect x="90" y="1005" width="1740" height="8" fill={INK}/>
-      <rect x="90" y="995" width={1.+1740.*age/6.} height="18" fill={accent} stroke={INK} stroke-width="3"/>
-    </g>)
-}
-
-/// Measured bands are shown on a log-frequency axis. This graph depicts the
-/// simulated filters alone, before the presentation's playback loudness match.
-pub fn reveal(t: f32) -> Svgr<'static> {
-    let corrected = ((t / 2.) as usize) % 2 == 1;
-    let accent = if corrected { LIME } else { RED };
-    let x = |hz: f32| 230. + 1480. * (hz / 220.).log2() / 3.;
-    let bell = |hz: f32, center: f32, q: f32, db: f32| {
-        let a = 10_f32.powf(db / 40.);
-        let r = hz / center;
-        let delta = (1. - r * r).powi(2);
-        let width = (r / q).powi(2);
-        10. * ((delta + width * a * a) / (delta + width / (a * a))).log10()
-    };
-    let path = |gain| {
-        let mut line = String::new();
-        for i in 0..250 {
-            let hz = 220. * 2_f32.powf(3. * i as f32 / 249.);
-            let db = bell(hz, 480., 1.6, gain) + bell(hz, 900., 3., gain);
-            let _ = write!(
-                line,
-                "{} {:.1} {:.1} ",
-                if i == 0 { "M" } else { "L" },
-                x(hz),
-                800. - db * 27.
-            );
-        }
-        line
-    };
-    let markers = [(480., "480 Hz"), (900., "900 Hz")].map(|(hz,name)| {
-        let xx = x(hz);
-        svgr!(<g><path d={format!("M{xx} 456V815")} stroke={PAPER} opacity=".35" stroke-width="2" stroke-dasharray="9 12"/>
-        <text x={xx} y="883" text-anchor="middle" fill={PAPER} font-family="DM Sans" font-size="44">{name}</text></g>)
-    });
-    let cursor = 230. + 1480. * (t % 2.) / 2.;
-    svgr!(<g>
-      <rect width="1920" height="1080" fill={INK}/>
-      <path d="M75 82L1120 56L1126 151L79 167Z" fill={LIME}/>
-      {label(99,133,45,INK,"VERDICT     /     TAKE 2 WAS CORRECTED")}
-      {label(81,337,118,PAPER,if corrected{"Take 2. Peaks cut."}else{"Take 1. Peaks exposed."})}
-      <rect x="83" y="406" width="1750" height="522" fill="#30263F" stroke={VIOLET} stroke-width="5"/>
-      <path d="M230 800H1710" stroke={PAPER} stroke-width="3" stroke-dasharray="12 10"/>
-      {Vec::from(markers)}
-      <path d={path(9.)} fill="none" stroke={RED} opacity={if corrected{0.45}else{0.8}} stroke-width="6" stroke-dasharray="13 10"/>
-      <path d={path(if corrected{0.}else{9.})} stroke={accent} fill="none" stroke-width="12"/>
-      <circle cx={cursor} cy="906" r="7" fill={accent}/>
-      {label(87,1007,42,PAPER,"Same two seconds on repeat. Two EQ cuts change the tone.")}
+      <g transform={format!("rotate({angle} 1502 594)")}>
+        <path d="M1489 487q13 -9 26 0l11 132q-25 23 -48 1Z" fill="#232E28"/>
+        <path d="M1493 485q10 -4 18 0l7 127q-14 14 -33 0Z" fill="#728274"/>
+        <path d="M1502 492v35" stroke={WHITE} stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <circle cx="1307" cy="748" r="8" fill={if correction{"#777B6A"}else{"#B35E1D"}}/>
+      {text(1327,758,33,INK,"A   Original")}
+      <circle cx="1529" cy="748" r="8" fill={if correction{"#44723B"}else{"#777B6A"}}/>
+      {text(1548,758,33,INK,"B   Corrected")}
+      {text(95,984,68,WHITE,cue)}
     </g>)
 }

@@ -51,6 +51,29 @@ static CHIRP: LazyLock<String> = LazyLock::new(|| {
 });
 
 pub fn measure<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
+    // Let the scope appear while the orchestra is still decaying. The cursor
+    // stays at the start frequency until the actual playback begins.
+    if (1.45..2.).contains(&t) {
+        let opacity = (t - 1.45) / 0.55;
+        return super::wipe(
+            measure_shot(t, ctx),
+            measure_shot(2., ctx),
+            opacity,
+            "sweepEdge",
+        );
+    }
+    if (6.0..6.4).contains(&t) {
+        return super::wipe(
+            measure_shot(5.999, ctx),
+            measure_shot(t, ctx),
+            (t - 6.) / 0.4,
+            "captureEdge",
+        );
+    }
+    measure_shot(t, ctx)
+}
+
+fn measure_shot<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
     if t < 2.0 {
         let Some(mic) = ctx.get_image("setup.png") else {
             return Svgr::empty();
@@ -77,7 +100,7 @@ pub fn measure<'a>(t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         return svgr!(<g><rect width="1920" height="1080" fill={INK}/>
           <path d="M0 0H1920L1920 120L0 180Z" fill={TOMATO}/>
           {type_at(100,102,46,INK,"ROOMFORM   /   TEST SIGNAL")}
-          {type_at(92,390,150,PAPER,"Play the sweep.")}
+          {type_at(92,390,150,PAPER,"Hear the tone rise.")}
           <path d="M110 677H1810" stroke={PURPLE} stroke-width="3" stroke-dasharray="8 12"/>
           <path d={CHIRP.as_str()} fill="none" stroke="#595069" stroke-width="5"/>
           <defs><clipPath id="exhibitInk"><rect x="105" y="522" width={10.+1700.*progress} height="290"/></clipPath></defs>
