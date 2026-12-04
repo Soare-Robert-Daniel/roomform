@@ -326,6 +326,33 @@ const ProbeGlyph = (props: { kind: Probe }) => (
     )}
   </svg>
 );
+const stepHashes = ["#setup", "#measure", "#tune"];
+const sessionKey = "roomform-tab-v1";
+const tabSettings = Schema.Struct({
+  target: Schema.Literal(...targets.map(t => t.id)),
+  algorithm: Schema.Literal(...algorithms.map(a => a.id)),
+  maxHz: Schema.Finite, maxCut: Schema.Finite, maxBoost: Schema.Finite,
+  q: Schema.Finite, flatness: Schema.Finite, maxBands: Schema.Finite,
+});
+const tabTrims = Schema.Array(Schema.Finite).pipe(Schema.itemsCount(eqBands.length));
+const tabState = Schema.Struct({
+  step: Schema.Literal(0, 1, 2), unlocked: Schema.Literal(0, 1, 2),
+  demo: Schema.Boolean, settings: tabSettings, trims: tabTrims,
+  slots: Schema.Array(Schema.NullOr(Schema.Struct({ settings: tabSettings, trims: tabTrims }))).pipe(Schema.itemsCount(2)),
+  selectedSlot: Schema.NullOr(Schema.Literal(0, 1)),
+  baseline: Schema.NullOr(Schema.Struct({
+    levels: Measurement.fields.levels, detail: Measurement.fields.detail,
+    correlation: Schema.NullOr(Schema.Finite), decay: Schema.NullOr(Schema.Finite),
+    method: Schema.Literal("sweep", "pink", "white"),
+  })),
+  track: Schema.String, time: Schema.Finite, corrected: Schema.Boolean, limitsOpen: Schema.Boolean,
+});
+function readTabState() {
+  try {
+    return Schema.decodeUnknownSync(tabState)(JSON.parse(sessionStorage.getItem(sessionKey) ?? "null"));
+  } catch { return null; }
+}
+
 function App() {
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
   const [dark, setDark] = createSignal(systemTheme.matches);
@@ -729,6 +756,60 @@ function App() {
     navigator.mediaDevices?.removeEventListener("devicechange", refreshDevices);
     window.removeEventListener("pagehide", stop);
   });
+  onMount(() => {
+    const tab = readTabState();
+    const previous = saved();
+    const route = location.hash === "#room-response" ? 2 : stepHashes.indexOf(location.hash);
+    const requested = route >= 0 ? route : tab?.step ?? (previous ? 2 : 0);
+    const baseline = tab?.baseline;
+    if (tab?.demo) {
+      setDemo(true);
+      setLevels([...demo]);
+      setDetail(demoDetail);
+    } else if (baseline || (!tab && previous && requested === 2)) {
+      const room = baseline ?? previous!;
+      setLevels([...room.levels]);
+      setDetail(room.detail ?? null);
+      setCorrelation(room.correlation);
+      setBaselineMethod(room.method ?? "sweep");
+      setDecay(baseline ? baseline.decay : previous?.decaySeconds ?? null);
+      setReused(true);
+    }
+    if (tab) {
+      setSettings(tab.settings);
+      setTrims([...tab.trims]);
+      setSlots(tab.slots.map(slot => slot && ({ settings: slot.settings, trims: [...slot.trims] })));
+      setSelectedSlot(tab.selectedSlot);
+      if (tracks.some(t => trackUrl(t.file) === tab.track))
+        Object.assign(resume, { url: tab.track, time: tab.time });
+    }
+    const available = levels().length ? 2 : requested === 1 || (tab?.unlocked ?? 0) >= 1 ? 1 : 0;
+    unlock(available);
+    const initial = Math.min(requested, available);
+    setStep(initial);
+    if (initial === 2) {
+      setUrl(resume.url || trackUrl((picks()[0]?.track ?? tracks[0]).file));
+      setApplied(tab?.corrected ?? false);
+      setLimitsOpen(tab?.limitsOpen ?? false);
+    }
+    if (location.hash !== "#room-response") history.replaceState(history.state, "", stepHashes[initial]);
+    const saveTab = () => {
+      try {
+        sessionStorage.setItem(sessionKey, JSON.stringify({
+          step: step(), unlocked: unlocked(), demo: isDemo(), settings: settings(), trims: trims(),
+          slots: slots(), selectedSlot: selectedSlot(),
+          baseline: !isDemo() && levels().length ? { levels: levels(), detail: detail(), correlation: correlation(), decay: decay(), method: baselineMethod() } : null,
+          track: url() || resume.url, time: audio?.currentTime ?? resume.time, corrected: applied(), limitsOpen: limitsOpen(),
+        }));
+      } catch {}
+    };
+    window.addEventListener("pagehide", saveTab);
+    import.meta.hot?.on("vite:beforeUpdate", saveTab);
+    onCleanup(() => {
+      window.removeEventListener("pagehide", saveTab);
+      import.meta.hot?.off("vite:beforeUpdate", saveTab);
+    });
+  });
   function navigate(i: number) {
     if (i === 2 && step() === 2) return;
     stop();
@@ -737,6 +818,7 @@ function App() {
     setErrorAt("");
     setNotice("");
     if (i === 2) setUrl(resume.url || trackUrl((picks()[0]?.track ?? tracks[0]).file));
+    history.replaceState(history.state, "", stepHashes[i]);
     setStep(i);
     window.scrollTo(0, 0);
     queueMicrotask(() => document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true }));
