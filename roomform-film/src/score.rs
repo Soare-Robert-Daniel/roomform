@@ -2,7 +2,7 @@ use fframes::{AudioMap, AudioTimestamp::Second, AudioTrack};
 use std::ops::Range;
 
 pub const SONG: &str = "sneaky-snitch.mp3";
-pub const LISTEN_START: f32 = 50.;
+pub const LISTEN_START: f32 = 25.;
 pub const SETTINGS_START: f32 = LISTEN_START + super::audition::END;
 const PHONE_START: f32 = SETTINGS_START + 2. * super::settings::TAKE;
 
@@ -20,12 +20,12 @@ pub fn music() -> AudioMap<'static> {
         cue(range, offset, gain).peak(480., 9., 1.6).peak(900., 9., 3.)
     };
     AudioMap::from([
-        cue(0. ..9., 0., -3.).fade_in(0.1),
-        cue(9. ..13., 9., -5.).peak(450., 4.5, 0.8).high_shelf(1550., -12.),
-        cue(13. ..29., 13., -3.).fade_out(2.5),
-        cue(26.5..34.6, 26.5, -24.).fade_in(2.5).fade_out(1.7),
-        AudioTrack::new("sweep.wav", Second(29.)..Second(33.)).gain_db(-5.).fade_in(0.15).fade_out(0.36),
-        cue(32.8..LISTEN_START, 32.8, -3.).fade_in(1.8).fade_out(0.55),
+        cue(0. ..4., 0., -3.).fade_in(0.1),
+        cue(4. ..5.43, 4., -5.).peak(450., 4.5, 0.8).high_shelf(1550., -12.),
+        cue(5.43..12., 5.43, -3.).fade_out(1.0),
+        cue(11.0..17.2, 11.0, -24.).fade_in(1.0).fade_out(1.4),
+        AudioTrack::new("sweep.wav", Second(12.)..Second(16.)).gain_db(-5.).fade_in(0.15).fade_out(0.36),
+        cue(15.8..LISTEN_START, 15.8, -3.).fade_in(1.8).fade_out(0.55),
         cue(LISTEN_START..LISTEN_START + pair, 0., -1.6),
         cue(LISTEN_START + pair..LISTEN_START + 2. * pair, pair, -4.9).peak(430., 10., 1.),
         cue(LISTEN_START + 2. * pair..SETTINGS_START, pair, -1.6).fade_out(0.55),

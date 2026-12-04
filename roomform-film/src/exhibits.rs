@@ -155,8 +155,8 @@ pub fn measure(t: f32) -> Svgr<'static> {
         ("Put the mic where you sit.", "Set it level with your ears.")
     } else if t < 10. {
         (
-            "Press Start measurement.",
-            "The tone rises for four seconds.",
+            "Hear the tone rise.",
+            "The mic records it at your seat.",
         )
     } else {
         (

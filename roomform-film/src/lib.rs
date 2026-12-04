@@ -82,7 +82,7 @@ impl Scene for Act {
             Verdict => &Export,
             Charge | Witness => return current,
         };
-        let span = if matches!(self, Settings) { 1.65 } else { 0.72 };
+        let span = if matches!(self, Settings) { 0.7 } else { 0.4 };
         if t < span {
             let u = (t / span).clamp(0., 1.);
             let p = u * u * (3. - 2. * u);
@@ -100,10 +100,10 @@ impl Scene for Act {
 impl Act {
     fn seconds(&self) -> f32 {
         match self {
-            Charge => 9.,
-            Witness => 14.,
-            Measure => 15.,
-            Calibrate => 12.,
+            Charge => 4.,
+            Witness => 5.,
+            Measure => 9.,
+            Calibrate => 7.,
             Listen => audition::END,
             Export => 28.,
             Settings => 2. * settings::TAKE,
@@ -112,10 +112,10 @@ impl Act {
     }
     fn draw<'a>(&'a self, t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         match self {
-            Charge => trial::opening(t * 6. / 9.),
-            Witness => trial::room(t * 0.5),
-            Measure => controls::insert(exhibits::measure(t), t, false, ctx),
-            Calibrate => controls::insert(exhibits::calibrate(t), t, true, ctx),
+            Charge => trial::opening(t * 6. / 4.),
+            Witness => trial::room(t * 1.4),
+            Measure => controls::insert(exhibits::measure(t + 3.), t, false, ctx),
+            Calibrate => controls::insert(exhibits::calibrate(t * 12. / 7.), t * 12. / 7., true, ctx),
             Listen => audition::listen(t),
             Settings => settings::bench(t),
             Export => phone::enter(t / 1.4),

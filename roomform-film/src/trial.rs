@@ -97,7 +97,7 @@ pub fn opening(t: f32) -> Svgr<'static> {
         <g transform="rotate(-6 232 371)">{label(128,385,106,RED,"versus")}</g>
         <g transform="translate(85 492) rotate(-4) scale(1.34)">{room_title()}</g>
         <g transform="rotate(-4 153 477)">{label(100,473,67,PAPER,"THE")}</g>
-        {label(86,983,38,PAPER,"Listen for the plucked notes.")}
+        
       </g>
       <g transform={format!("translate({} {}) rotate({} 1460 500)",200.*(1.-incoming),-120.*(1.-incoming),4.+12.*(1.-incoming))}>
         <rect x="1082" y="126" width="692" height="757" fill={INK}/>
@@ -110,6 +110,8 @@ pub fn opening(t: f32) -> Svgr<'static> {
       <g opacity={stamp} transform={format!("translate(1252 {}) rotate({}) scale({})",924.-100.*(1.-stamp),-8.+18.*(1.-stamp),1.+0.34*(1.-stamp))}>
         <rect width="460" height="99" fill={LIME} stroke={INK} stroke-width="8"/>{label(20,65,35,INK,"DISTURBING THE PEACE")}
       </g>
+      <rect x="52" y="873" width="1185" height="144" rx="14" fill={LIME} stroke={INK} stroke-width="8"/>
+      {label(91,971,74,INK,"Listen for the little footsteps.")}
       <g opacity={ease(t,4.99,5.16)}>{single(t,1640.-680.*throw,403.+137.*throw-130.*(throw*std::f32::consts::PI).sin(),radius)}</g>
     </g>)
 }

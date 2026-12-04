@@ -169,23 +169,28 @@ fn eq(t: f32) -> Svgr<'static> {
 }
 
 pub fn enter(t: f32) -> Svgr<'static> {
-    let (a, b, c, detail) = if t < 4. {
-        ("Open your", "player’s EQ.", "", "Choose Parametric EQ.")
+    let (title, focus) = if t < 1.8 {
+        ("Open the equalizer", (68, 388, 1080, 115))
+    } else if t < 4. {
+        ("Choose Parametric EQ", (69, 314, 1073, 131))
+    } else if t < 5.25 {
+        ("Add a bell filter", (65, 132, 196, 63))
     } else if t < 6.45 {
-        (
-            "Tap + Bell.",
-            "Set 461 Hz.",
-            "",
-            "Pick the pitch to turn down.",
-        )
+        ("Set frequency to 461 Hz", (76, 438, 347, 116))
     } else if t < 8.05 {
-        ("Lower the", "gain.", "", "This pitch gets quieter.")
+        ("Turn gain down to −7.4 dB", (431, 438, 347, 116))
     } else if t < 10.35 {
-        ("Raise Q", "to 1.99.", "", "Fewer nearby notes change.")
-    } else if t < 17.45 {
-        ("Tap + Bell", "again.", "", "Copy the second row.")
+        ("Set the width to Q 1.99", (786, 438, 347, 116))
+    } else if t < 11.02 {
+        ("Add the second bell", (268, 132, 195, 63))
+    } else if t < 12.04 {
+        ("Set frequency to 981 Hz", (76, 438, 347, 116))
+    } else if t < 13.55 {
+        ("Turn gain down to −9.4 dB", (431, 438, 347, 116))
+    } else if t < 15.4 {
+        ("Set the width to Q 1.13", (786, 438, 347, 116))
     } else {
-        ("Turn EQ on.", "", "", "Hear both changes together.")
+        ("Switch EQ on and listen", (906, 40, 211, 81))
     };
     let step = if t < 1.8 {
         player(t)
@@ -200,22 +205,24 @@ pub fn enter(t: f32) -> Svgr<'static> {
     } else {
         eq(t)
     };
-    svgr!(<g><rect width="1920" height="1080" fill={PAPER}/>
-      <path d="M966 0H1920V1080H643Z" fill={VIOLET}/>
-      <g transform="translate(81 107) rotate(-3)"><rect width="407" height="79" fill={INK}/>{text(23,55,43,LIME,"ON YOUR PHONE")}</g>
-      <g transform="translate(80 800) rotate(-1)">
-        <path d="M0 0h520v205l-17-7-17 7-17-7-17 7-17-7-17 7H0Z" fill="#EFE1BF" stroke={INK} stroke-width="3"/>
-        {text(20,46,29,INK,"ROOMFORM   /   EQ VALUES")}
-        <path d="M20 66H495" stroke={INK} stroke-width="2" stroke-dasharray="6 6"/>
-        {text(20,116,34,INK,"461 Hz     −7.4 dB     Q 1.99")}
-        {text(20,172,34,INK,"981 Hz     −9.4 dB     Q 1.13")}
+    let (x, y, w, h) = focus;
+    svgr!(<g>
+      <rect width="1920" height="1080" fill="#CABBDC"/>
+      <path d="M0 820L1920 520V1080H0Z" fill="#A996C0"/>
+      <rect width="1920" height="206" fill={INK}/>
+      {text(96,66,34,LIME,"ON YOUR PHONE   /   EXAMPLE PLAYER")}
+      {text(90,163,88,PAPER,title)}
+      <g transform="translate(212 258) scale(1.23)">
+        <rect x="5" y="12" width="1215" height="628" rx="72" fill="#736980"/>
+        <rect x="187" y="-8" width="157" height="13" rx="5" fill="#5D5166"/>
+        <rect x="828" y="-8" width="97" height="13" rx="5" fill="#5D5166"/>
+        <rect width="1215" height="628" rx="69" fill="#675E70" stroke={INK} stroke-width="8"/>
+        <rect x="12" y="12" width="1191" height="604" rx="57" fill={INK}/>
+        <rect x="19" y="242" width="25" height="135" rx="13" fill="#0C0A11"/>
+        <circle cx="31" cy="266" r="6" fill="#392F45"/>
+        {step}
+        <rect x={x} y={y} width={w} height={h} rx="13" fill="none" stroke={LIME} stroke-width="6"/>
+        <rect x="469" y="588" width="277" height="8" rx="4" fill={MUTED}/>
       </g>
-      {text(80,407,83,INK,a)}{text(80,501,83,INK,b)}{text(80,595,83,INK,c)}{text(83,738,38,INK,detail)}
-      <g transform="translate(635 223)"><rect x="11" y="18" width="1215" height="628" rx="66" fill={INK}/>
-       <rect width="1215" height="628" rx="66" fill="#4C415B" stroke={INK} stroke-width="9"/>
-       <rect x="13" y="13" width="1189" height="601" rx="56" fill={INK}/>
-       <rect x="20" y="274" width="15" height="77" rx="8" fill="#403748"/>
-       {step}<rect x="483" y="586" width="244" height="6" rx="4" fill={MUTED}/>
-      </g>{text(818,967,34,INK,"Example music player with parametric EQ")}
     </g>)
 }

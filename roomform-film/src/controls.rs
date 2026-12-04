@@ -31,7 +31,7 @@ pub fn insert<'a>(
     calibration: bool,
     ctx: &FFramesContext<'a, '_>,
 ) -> Svgr<'a> {
-    let (start, end) = if calibration { (0., 7.2) } else { (2.9, 7.1) };
+    let (start, end) = if calibration { (0., 7.2) } else { (0., 2.85) };
     if t < start || t >= end {
         return base;
     }
@@ -51,8 +51,8 @@ pub fn insert<'a>(
         )
     } else {
         (
-            "Start measurement",
-            "Choose Rising tone, then press Start measurement.",
+            "Measure at your seat",
+            "Mic at ear height. Choose Rising tone.",
         )
     };
     let face = if modal {

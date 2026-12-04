@@ -6,14 +6,14 @@ const PAPER: &str = "#F3E6C7";
 const INK: &str = "#201B26";
 
 pub fn listen(t: f32) -> Svgr<'static> {
-        let (tag, big, second, caption) = if t < BAR_PAIR {
-            ("SNEAKY SNITCH", "Hear the", "footsteps?", "Follow the little plucked notes.")
+        let (headline, first, second, accent) = if t < BAR_PAIR {
+            ("Listen for", "the little", "footsteps.", "#F5BC70")
         } else if t < 2. * BAR_PAIR {
-            ("TAKE A", "Room sound", "switched on.", "An exaggerated room resonance.")
+            ("TAKE A", "Room sound.", "Follow each pluck.", "#F5BC70")
         } else if t < 3. * BAR_PAIR {
-            ("TAKE B", "Same steps.", "Listen again.", "Can you pick out each pluck?")
+            ("TAKE B", "Same footsteps.", "Hear each pluck?", "#ABC9AB")
         } else {
-            ("THE REVEAL", "Take B was", "corrected.", "The extra room resonance is gone.")
+            ("TAKE B", "Correction on.", "The ring is softer.", "#ABC9AB")
         };
         // Restart the projected walk with the repeated musical phrase.
         let local = if t < BAR_PAIR { t } else if t < 2. * BAR_PAIR { t - BAR_PAIR } else { t - 2. * BAR_PAIR };
@@ -37,10 +37,10 @@ pub fn listen(t: f32) -> Svgr<'static> {
             <g font-family="DM Sans" fill={INK}>
               <text x="54" y="78" font-size="29">"Roomform"</text>
               <path d="M55 108H531" stroke="#988979" stroke-width="2"/>
-              <text x="57" y="212" font-size="22" letter-spacing="2">{tag}</text>
-              <text x="50" y="334" font-size="64">{big}</text>
-              <text x="50" y="421" font-size="64">{second}</text>
-              <text x="57" y="564" font-size={if t>=3.*BAR_PAIR {23}else{26}}>{caption}</text>
+              <rect x="39" y="158" width="516" height="160" rx="9" fill={INK}/>
+              <text x="64" y="273" font-size={if t < BAR_PAIR {90} else {117}} fill={accent}>{headline}</text>
+              <text x="54" y="426" font-size="57">{first}</text>
+              <text x="54" y="503" font-size="54">{second}</text>
             </g>
             <rect y="643" width="1280" height="77" fill={INK}/>
             <g fill={PAPER} font-family="DM Sans" font-size="21">
