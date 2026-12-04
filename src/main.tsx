@@ -1331,15 +1331,17 @@ function App() {
                   classList={{ active: step() === i(), done: unlocked() > i() }}
                   disabled={i() > unlocked() || !!busy()}
                   aria-current={step() === i() ? "step" : undefined}
+                  title={stepNote(i()) === "Skipped" ? "Setup checks skipped" : undefined}
+                  aria-label={stepNote(i()) === "Skipped" ? "Setup, checks skipped" : undefined}
                   onClick={() => navigate(i())}
                 >
                   <span class="stepNum">
-                    <Show when={unlocked() > i() && !stepNote(i()) && step() !== i()} fallback={i() + 1}>
+                    <Show when={unlocked() > i() && !stepNote(i()) && step() !== i()} fallback={stepNote(i()) === "Skipped" ? <SkipForward size={12} aria-hidden="true" /> : i() + 1}>
                       <Check size={12} aria-label={"Step " + (i() + 1) + " complete"} />
                     </Show>
                   </span>
                   {s}
-                  <Show when={stepNote(i())}>
+                  <Show when={stepNote(i()) === "Example"}>
                     <small>{stepNote(i())}</small>
                   </Show>
                 </button>
