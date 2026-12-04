@@ -1,5 +1,5 @@
 // Spot-color illustrations for the opening, the listening-room witness and the verdict.
-use fframes::{Svgr, svgr};
+use fframes::{svgr, Svgr};
 use std::f32::consts::TAU;
 
 const INK: &str = "#191424";
@@ -97,7 +97,7 @@ pub fn opening(t: f32) -> Svgr<'static> {
         <g transform="rotate(-6 232 371)">{label(128,385,106,RED,"versus")}</g>
         <g transform="translate(85 492) rotate(-4) scale(1.34)">{room_title()}</g>
         <g transform="rotate(-4 153 477)">{label(100,473,67,PAPER,"THE")}</g>
-        {label(86,983,38,PAPER,"Listen to the violins.")}
+        {label(86,983,38,PAPER,"Listen for the plucked notes.")}
       </g>
       <g transform={format!("translate({} {}) rotate({} 1460 500)",200.*(1.-incoming),-120.*(1.-incoming),4.+12.*(1.-incoming))}>
         <rect x="1082" y="126" width="692" height="757" fill={INK}/>
@@ -242,45 +242,68 @@ pub fn room(t: f32) -> Svgr<'static> {
       {halo}<circle cx="1477" cy="639" r="10" fill={RED} stroke={INK} stroke-width="4"/>
       <g transform="translate(700 720) rotate(-3)"><rect width="275" height="53" fill={INK}/>{label(14,39,33,PAPER,"DIRECT SOUND")}</g>
       <g transform="translate(1051 374) rotate(5)"><rect width="233" height="51" fill={PAPER}/>{label(13,38,33,INK,"REFLECTION")}</g>
-      {label(100,1036,59,INK,if !corrected{"Do the violins sound like they’re behind a door?"}else if t<5.35{"Same players. Can you hear each note more clearly?"}else{"Next, measure the sound at your own seat."})}
+      {label(100,1036,59,INK,if !corrected{"Do the plucked notes sound muffled?"}else if t<5.35{"Can you hear the bright edge of each pluck now?"}else{"Next, measure the sound at your own seat."})}
       <g opacity={1.-ease(t,0.19,0.30)}>{single(t+6.,960.-550.*cone,540.+175.*cone,1205.-1151.*cone)}</g>
     </g>)
 }
 
-// A chamber player bows one sustained line as the end card comes in.
-fn string_player(t: f32, cello: bool) -> Svgr<'static> {
-    let bow = (t * 2.8 + if cello { 0.8 } else { 0. }).sin();
-    let coat = if cello { VIOLET } else { RED };
-    let instrument = if cello {
-        "translate(69 109) scale(.83)"
+// A drum-pad player and a keyboard player share the same quarter-note clock.
+// The deck and hands stay anchored while each note depresses its own key.
+fn deck_player(beat: f32, pads: bool) -> Svgr<'static> {
+    let step = (beat * 2.).floor() as usize % 8;
+    let tap = (-5. * (beat * 2.).fract()).exp();
+    let nod = (beat * TAU).cos() * 3.;
+    let active = [0, 5, 3, 7, 0, 2, 3, 6][step];
+    let hit_x = if pads {
+        85. + (active % 4) as f32 * 46.
     } else {
-        "translate(114 169) rotate(-63) scale(.52)"
+        61. + active as f32 * 32.
     };
-    svgr!(<g stroke={INK} stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M66 303l-15 45m125-45 18 45" stroke={PAPER} stroke-width="16"/>
-      <path d="M45 348h35m103 0h38" stroke={INK} stroke-width="15"/>
-      <path d="M78 151q42-27 79-2l34 152q-74 26-138-1Z" fill={coat}/>
-      <path d="M71 74q0-55 54-57 53-2 53 54v31q-4 47-53 47-51-1-54-47Z" fill={LIME}/>
-      <path d="M71 78q-17-52 29-69 45-18 77 17l11 35q-28-3-45-24-16 29-72 41Z" fill={INK}/>
-      <path d="M96 91q8 6 16-2m24-1q8 4 14-4m-36 32q12 7 28-4" fill="none" stroke-width="4"/>
-      <g transform={instrument}>
-        <path d="M102 240v55" stroke={PAPER} stroke-width="5"/>
-        <path d="M80 105q-32 0-35 29-2 17 13 27 9 10-13 30-29 32 0 60 17 18 55 18 44 0 62-22 22-29-7-55-20-18-11-29 15-15 9-33-8-28-40-26Z" fill="#e69a5b"/>
-        <path d="M91 15h18v151H91Z" fill={INK}/><path d="M82 12q-3-18 17-17 20 0 18 17l-5 20H90Z" fill="#e69a5b"/>
-        <path d="M85 183h34m-24 42h13l-6 28Z" fill={INK}/><path d="M97 29v194m7-194v194" stroke={PAPER} stroke-width="2"/>
-        <path d="M76 160q-15 0-13 17t-11 20m78-37q15 0 12 16t10 21" fill="none" stroke-width="4"/>
-        <g transform={format!("translate({} {})",bow*24.,bow*4.)}>
-          <path d="M11 159l172 27" stroke={PAPER} stroke-width="5"/><path d="M11 151q83 18 172 31" fill="none" stroke-width="4"/>
-          <circle cx="23" cy="158" r="13" fill={LIME}/>
-        </g>
+    let hit_y = if pads {
+        209. + (active / 4) as f32 * 34.
+    } else {
+        240.
+    };
+    let keys=(0..8).map(|k| {
+        if pads {
+            let x=65+(k%4)*46;let y=196+(k/4)*34;
+            svgr!(<g transform={format!("translate({x} {y})")}><rect width="39" height="28" rx="4" fill={INK}/>
+              <rect x="2" y={if active==k {4} else {0}} width="35" height="23" rx="3" fill={if active==k{LIME}else{RED}}/></g>)
+        }else{
+            let x=46+k*32;
+            svgr!(<g><rect x={x} y={if active==k {200} else {196}} width="32" height="72" fill={if active==k {LIME} else {PAPER}} stroke={INK} stroke-width="3"/>
+              {if [0,1,3,4,5].contains(&k){svgr!(<rect x={x+22} y="196" width="17" height="38" fill={INK}/>)}else{Svgr::empty()}}</g>)
+        }
+    }).collect::<Vec<_>>();
+    let sequencer = (0..8)
+        .map(|i| svgr!(<circle cx={142+i*18} cy="166" r="4" fill={if i==step{LIME}else{PAPER}}/>))
+        .collect::<Vec<_>>();
+    svgr!(<g stroke-linecap="round" stroke-linejoin="round">
+      <path d="M80 274l-13 68 18 2 22-68m138-1 22 65 17-2-12-66" fill={INK}/>
+      <path d="M74 344h36m148 0h44" fill="none" stroke={PAPER} stroke-width="9"/>
+      <g transform={format!("translate(0 {nod})")} stroke={INK} stroke-width="6">
+        <path d="M92 162q6-49 61-52 57-1 72 54l-14 40-110-4Z" fill={if pads{RED}else{VIOLET}}/>
+        <path d="M120 45q3-28 41-30 41-1 48 32l-1 32q-1 32-44 34-40 1-44-35Z" fill={PAPER}/>
+        <path d="M120 54q-10-45 26-51 49-13 68 34l9 16-52-6-48 18Z" fill={if pads{VIOLET}else{RED}}/>
+        <path d="M119 60h90l-4 19q-27 12-37-4l-6-7-8 9q-13 15-32 1Z" fill={INK}/>
+        <path d="M153 92q14 6 24-2" stroke-width="3" fill="none"/>
       </g>
+      <path d="M35 145l257-3 25 126-8 30-293 2-10-25Z" fill={if pads{VIOLET}else{RED}} stroke={INK} stroke-width="9"/>
+      <path d="M23 277h281" stroke={INK} stroke-width="5"/>
+      <rect x="49" y="153" width="73" height="25" rx="4" fill={INK}/><path d="M58 167h10l4-7 7 11 8-10 5 6h20" fill="none" stroke={LIME} stroke-width="2.5"/>
+      {sequencer}{keys}
+      {if pads{svgr!(<g><circle cx="271" cy="210" r="11" fill={INK}/><circle cx="274" cy="243" r="11" fill={INK}/><path d="M271 203v7m4 26-1 7" stroke={PAPER} stroke-width="3"/></g>)}else{Svgr::empty()}}
+      <path d={format!("M107 129q-39 19 -28 37q12 20 {} {}",hit_x-79.,hit_y-182.+16.*tap)} fill="none" stroke={INK} stroke-width="14"/>
+      <ellipse cx={hit_x} cy={hit_y-16.+16.*tap} rx="10" ry="8" fill={LIME} stroke={INK} stroke-width="4"/>
+      <path d="M207 129q27 13 32 31" fill="none" stroke={INK} stroke-width="13"/>
+      <path d="M239 157q3-7 9-5l11 9q7 9-5 12l-15-5Z" fill={LIME} stroke={INK} stroke-width="4"/>
     </g>)
 }
 
 pub fn verdict(t: f32) -> Svgr<'static> {
     let end_card = ease(t, 2.55, 3.55);
     let brand = ease(t, 3.28, 3.73);
-    let beat = t * 101. / 60.;
+    let beat = t / 0.875 * 2.;
     let lamp = (beat * TAU / 4.).sin();
     svgr!(<g>
       <rect width="1920" height="1080" fill="#53415E"/>
@@ -291,13 +314,13 @@ pub fn verdict(t: f32) -> Svgr<'static> {
       <path d="M0 886q843 -175 1920 -25v219H0Z" fill={PAPER}/>
       <path d="M0 930q1018 -180 1920 -18v168H0Z" fill={RED}/>
       <g transform={format!("translate({} {}) scale({})",-15.+1110.*end_card,142.+246.*end_card,1.66-0.94*end_card)}>
-        {string_player(t, true)}
+        {deck_player(beat,true)}
       </g>
       <g transform={format!("translate({} {}) scale({})",672.+684.*end_card,188.+452.*end_card,1.48-0.71*end_card)}>
-        {note(t+2.)}
+        {note((beat+4.)*60./101.)}
       </g>
       <g transform={format!("translate({} {}) scale({})",1324.+224.*end_card,245.+211.*end_card,1.71-0.79*end_card)}>
-        {string_player(t, false)}
+        {deck_player(beat,false)}
       </g>
       <g opacity={1.-end_card} transform="translate(108 158) rotate(-4)">
         <path d="M-21 -94l1016 9 -26 105 -996 -14Z" fill={LIME}/>
@@ -317,8 +340,8 @@ pub fn verdict(t: f32) -> Svgr<'static> {
           <path d="M0 -116h904l-32 142H-13Z" fill={RED}/>{label(22,0,126,INK,"Roomform")}
         </g>
         <g opacity={brand}>
-          {label(83,944,31,INK,"Music by Kevin MacLeod  ·  CC BY 4.0")}
-          {label(83,989,30,INK,"Danse Macabre  /  Canon in D Major")}
+          {label(83,944,31,INK,"Original electronic score for Roomform")}
+          {label(83,989,30,INK,"Three Lights   /   120 BPM")}
         </g>
       </g>
     </g>)

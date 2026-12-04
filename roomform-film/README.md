@@ -6,13 +6,13 @@ A 2-minute 24-second listening film. Animated instruments share the frame with c
 
 | Time | Picture and sound |
 | --- | --- |
-| 0:00–0:23 | An orchestral phrase takes on the exaggerated color of the illustrated room. At 0:13 the color drops away while the music continues. |
+| 0:00–0:23 | A plucked synth hook takes on the exaggerated color of the illustrated room. At 0:13 the color drops away while the music continues. |
 | 0:23–0:38 | Place the microphone, select Rising tone in the app, and start the four-second sweep at 0:29. |
 | 0:38–0:50 | Follow the pointer to Auto calibrate, see the actual confirmation, then watch the recorder check the result. |
-| 0:50–1:28 | Count three violin strokes. The original starts at 0:56 and the corrected replay at 1:12. The marks track attacks in the source recording, with the first three at 0.74, 1.66 and 2.56 seconds into each take. |
-| 1:28–1:48 | The last violin phrase fades into Canon in D. Light touch plays for ten seconds, then Auto match takes over. |
+| 0:50–1:28 | Count three plucked notes. The original starts at 0:56 and the corrected replay at 1:12. The first three notes fall at 0.25, 1.00 and 2.00 seconds into each take. |
+| 1:28–1:48 | The beat carries through to the fitting bench. Light touch plays for ten seconds, then Auto match takes over. |
 | 1:48–2:16 | Enter both bell filters on a phone. Turning EQ on at 2:12 applies the settings to the music. |
-| 2:16–2:24 | The chamber players take the music out. |
+| 2:16–2:24 | The drum machine and synth take the music out. |
 
 ## Filter bench
 
@@ -20,12 +20,11 @@ The listening example exaggerates the midrange with a +15 dB bell at 900 Hz (Q 1
 
 The algorithm demonstration models two +9 dB peaks, at 480 Hz (Q 1.6) and 900 Hz (Q 3). Sample this response with bandResponse at fineFs in src/profile.ts. Call optimize with the display and detail curves, the flat target and default settings except for algorithm and maxHz (1 kHz). Light touch returned two narrow, shallow cuts, 486 Hz at −1 dB (Q 3.84) and 892 Hz at −1.5 dB (Q 5.76). Auto match returned 461 Hz at −7.4 dB (Q 1.99) and 981 Hz at −9.4 dB (Q 1.13). Identical parameters drive the sound, curve and phone walkthrough. The meter shows the deepest cut and the dial shows the higher filter’s Q. The graph shows the modeled room response, before playback loudness adjustments.
 
-## Music credits
+## Soundtrack
 
-Kevin MacLeod recordings from the Roomform playlist, used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The film excerpts, edits, fades, adjusts levels and filters these recordings.
+*Three Lights* is an original 120 BPM electronic score composed for Roomform. The same three-note hook runs through both listening examples. The music is centered in mono so the comparison also works through a single speaker.
 
-- [Canon in D Major](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100301)
-- [Danse Macabre](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100546)
+For a quick sound check, play `Three-Lights-call-test.ogg`. It contains the two 16-second listening takes encoded as 16 kb/s mono Opus. The correction starts at 0:16. This is a local compression test; Zoom’s processing and each attendee’s connection can vary.
 
 ## Rebuild
 

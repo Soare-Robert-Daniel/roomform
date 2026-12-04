@@ -79,12 +79,13 @@ fn touch(x: i32, y: i32, age: f32) -> Svgr<'static> {
 }
 
 fn player(t: f32) -> Svgr<'static> {
-    let bars=(0..23).map(|i|{
-        let angle=i as f32 * 0.63 + t*4.;
-        let height=17.+62.*angle.sin().abs();
-        svgr!(<rect x={115+i*39} y={304.-height/2.} width="13" height={height} rx="5" fill={if i<8{LIME}else{MUTED}}/>)
-    }).collect::<Vec<_>>();
-    svgr!(<g>{text(72,108,38,MUTED,"NOW PLAYING")}{text(73,228,82,PAPER,"Canon in D")}{bars}
+    svgr!(<g>
+      <rect x="72" y="58" width="277" height="277" rx="8" fill={VIOLET}/>
+      <path d="M72 258l277-127v204H72Z" fill="#403258"/>
+      <g fill={LIME} stroke={INK} stroke-width="4">
+        <circle cx="130" cy="248" r="32"/><circle cx="207" cy="198" r="32"/><circle cx="284" cy="148" r="32"/>
+      </g>
+      {text(392,161,34,MUTED,"NOW PLAYING")}{text(386,254,82,PAPER,"Three Lights")}
       <rect x="72" y="393" width="1068" height="106" rx="19" fill={PANEL}/>
       <path d="M113 431h70m-70 23h70m-47-34v22m29 0v24" fill="none" stroke={LIME} stroke-width="6"/>
       {text(214,466,49,PAPER,"Equalizer")}{text(1066,465,52,MUTED,"›")}{touch(812,445,t-1.13)}</g>)

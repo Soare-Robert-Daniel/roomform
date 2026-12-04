@@ -12,27 +12,18 @@ const GLASS: &str = "#15221E";
 const PHOSPHOR: &str = "#CEF1AE";
 const LEAD_IN: f32 = 6.;
 const PASS_SECONDS: usize = 16;
-const TRACK: &str = "danse-macabre.m4a";
 
 fn text(x: i32, y: i32, size: i32, fill: &'static str, words: &'static str) -> Svgr<'static> {
     svgr!(<text x={x} y={y} font-family="DM Sans" font-weight="500" font-size={size} fill={fill}>{words}</text>)
 }
 
-// Accents in Danse Macabre, relative to source 8.00 s. Local positive spectral
-// flux maxima were checked in both 100–3600 Hz and the 250–1600 Hz violin band.
-// The second staff marks accents in the sustained passage, not every note.
-const ACCENTS: [f32; 31] = [
-    0.74, 1.66, 2.56, 3.15, 3.44, 4.02, 4.29, 4.55, 4.84, 5.14, 5.43, 5.72, 5.99, 6.27, 6.56, 6.84,
-    7.12, 7.40, 7.66, 8.58, 9.16, 10.00, 10.85, 11.98, 12.25, 12.78, 13.90, 14.18, 14.48, 15.58,
-    15.86,
-];
-
+// Each lamp is timed by the same lead sequence that plays the synth.
 fn rhythm(elapsed: f32, pickup: bool, accent: &'static str) -> Svgr<'static> {
     const LEFT: f32 = 245.;
     const WIDTH: f32 = 1435.;
     let rail = |row| 430. + row as f32 * 117.;
     let x_for = |t: f32| LEFT + WIDTH * (t % 8.) / 8.;
-    let marks=ACCENTS.iter().enumerate().map(|(i,&t)|{
+    let marks=super::score::GUIDED_ONSETS.iter().enumerate().map(|(i,&t)|{
         let row=usize::from(t>=8.);
         let y=rail(row);
         let x=x_for(t);
@@ -41,7 +32,9 @@ fn rhythm(elapsed: f32, pickup: bool, accent: &'static str) -> Svgr<'static> {
         let color=if hit{WHITE}else if !pickup && age>=0.{accent}else{"#899C8D"};
         if i<3 {
             let number=["1","2","3"][i];
-            svgr!(<g><circle cx={x} cy={y} r={if hit{30}else{26}} fill={color}/>
+            svgr!(<g>
+              <circle cx={x} cy={y} r="36" fill="#222F27" stroke={color} stroke-width={if hit{5}else{2}}/>
+              <circle cx={x} cy={y} r={if hit{30}else{26}} fill={color}/>
               <text x={x} y={y+13.} text-anchor="middle" font-family="DM Sans" font-size="38" fill={INK}>{number}</text></g>)
         }else{
             let h=if row==0 {31.}else{23.};
@@ -133,7 +126,7 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
     static CURVE: OnceLock<Vec<f64>> = OnceLock::new();
     let curve = CURVE.get_or_init(|| {
         room_curve(
-            ctx.get_audio(TRACK)
+            ctx.get_audio(super::score::GUIDED_TRACK)
                 .map(|a| a.sample_rate() as f64)
                 .filter(|r| *r > 0.)
                 .unwrap_or(44100.),
@@ -152,15 +145,15 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
     };
     let (status, cue) = if pickup {
         (
-            "Learn the opening rhythm",
+            "Follow the synth hook",
             "Count along when 1, 2 and 3 light up.",
         )
     } else if correction {
-        ("B   Corrected", "Can you hear where each note starts?")
+        ("B   Corrected", "Hear the bright attack on each note.")
     } else {
         (
             "A   Original",
-            "Hear the violin as if through a closed door.",
+            "Hear the synth as if through a closed door.",
         )
     };
     let light = if correction { PHOSPHOR } else { AMBER };
@@ -174,7 +167,7 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
       <rect x="83" y="177" width="1756" height="677" rx="25" fill={ENAMEL}/>
       <path d="M109 181h1705" stroke="#FFFAE7" stroke-width="4"/>{Vec::from(screws)}
       {text(153,286,if pickup{79}else{90},INK,status)}
-      {text(156,330,32,"#575E53","Danse Macabre    /    Violin passage")}
+      {text(156,330,32,"#575E53","Three Lights    /    Synth lead")}
       {text(1188,265,38,INK,"SAME 16-SECOND PASSAGE")}
       {rhythm(elapsed,pickup,light)}
       <rect x="149" y="620" width="1624" height="194" rx="9" fill={GLASS}/>

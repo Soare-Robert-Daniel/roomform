@@ -24,7 +24,7 @@ pub fn audio() -> AudioMap<'static> {
             // Run one continuous performance. Overlap the two aligned recordings
             // briefly as the algorithm selector moves, avoiding a cut mid-note.
             let (start, end) = if i == 0 { (0., 10.15) } else { (9.85, 20.) };
-            let mut track = super::score::chamber(start..end, start, [-1.25, 3.0][i])
+            let mut track = super::score::backing(start..end, start, [-10.8, -5.9][i])
                 .fade_in(if i == 0 { 2.0 } else { 0.30 })
                 .fade_out(if i == 0 { 0.30 } else { 0.09 });
             for &(hz, gain, q) in ROOM.iter().chain(cuts.iter()) {
@@ -79,7 +79,7 @@ pub fn bench(t: f32) -> Svgr<'static> {
 
     let explanation = match i {
         0 if age < 6. => "Light touch turns the loudest notes down a little.",
-        0 => "Listen for the ring in the strings.",
+        0 => "Listen for the ring after each pluck.",
         _ => "Auto match turns down more nearby notes. Hear the ring soften?",
     };
     let depths = [1.5, 9.4];
