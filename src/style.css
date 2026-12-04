@@ -3224,3 +3224,70 @@ main h1, main.wide h1 {
 .captureTicks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .captureTicks span:first-child { transform: none; }
 .captureTicks span:last-child { transform: translateX(-100%); }
+
+/* Each preset bank uses the same face height and label baselines. */
+.tuningDeck { row-gap: 3px; }
+.tunePicker > header { padding-block: 8px; }
+.bankLegend { font: 11px/1 var(--mono); color: var(--muted); }
+.tuningDeck .tuneKey {
+  min-height: 57px;
+  padding: 6px 8px;
+  --cap: color-mix(in srgb, var(--panel) 72%, var(--panel-inset));
+  --cap-rim: var(--line);
+}
+.tuneKeyTop { align-items: flex-start; }
+.tuneKeyTop svg { align-self: center; }
+.tuneKeyTop kbd { align-self: flex-start; }
+.tuningDeck .tuneKey kbd {
+  height: 17px;
+  min-width: 17px;
+  padding-inline: 3px;
+  font-size: 10px;
+  border-width: 1px;
+  background: transparent;
+  color: inherit;
+  opacity: .8;
+}
+.tuneMeta { font-variant-numeric: tabular-nums; line-height: 1.25; }
+.tuneUtilities {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+}
+.tuneUtilities > details { grid-column: auto; min-width: 0; border: 0; }
+.tuneUtilities > details > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: center;
+  gap: 3px 8px;
+  min-height: 36px;
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.tuneUtilities summary::before { grid-area: 1 / 2; margin-right: 4px; }
+.tuneUtilities summary strong { grid-area: 1 / 1; font-weight: 630; }
+.tuneUtilities .limitReadout {
+  grid-column: 1 / -1;
+  gap: 1px 9px;
+  line-height: 1.5;
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.limitReadout > span { white-space: nowrap; }
+.tuneUtilities .limits { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 0; }
+.tuneUtilities .hint { margin-inline: 0; }
+@media (min-width: 721px) {
+  .tuneUtilities .calibrationPanel { border-left: 1px solid var(--line); padding-left: 15px; }
+}
+@media (min-width: 901px) {
+  .tuningDeck { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .tuningDeck .tuneKey { min-height: 64px; }
+}
+@media (max-width: 720px) {
+  .tuneUtilities > details > summary { min-height: 44px; align-content: center; }
+}

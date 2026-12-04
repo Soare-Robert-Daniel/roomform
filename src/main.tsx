@@ -905,7 +905,7 @@ function App() {
   const [calibrationStage, setCalibrationStage] = createSignal("");
   const CalibrationPanel = () => (
     <details class="calibrationPanel" open={!!calibrationReport()}>
-      <summary>Auto calibration</summary>
+      <summary><strong>Auto calibration</strong></summary>
       <p class="hint">Set a low volume and keep the microphone at your listening seat. Up to five logarithmic sweeps compare Original with correction styles for {targetName()}. Keep the speaker volume steady. Completion saves a fresh baseline, clears session setups and trims, and applies the verified result.</p>
       <Show when={task() !== "calibration"} fallback={
         <div class="calibrationActions"><button class="secondary" onClick={stop}>Stop</button>
@@ -1204,7 +1204,7 @@ function App() {
     <label class="tuneKey">
       <input type="radio" name="target" aria-keyshortcuts={key ? "Shift+" + key : undefined} value={t.id} checked={settings().target === t.id}
         onChange={() => setSettings({ ...settings(), target: t.id })} />
-      <span class="tuneKeyTop"><TargetSpark id={t.id} /><Show when={key}><ShiftShortcut hotkey={key!} /></Show></span>
+      <span class="tuneKeyTop"><TargetSpark id={t.id} /><Show when={key}><kbd aria-hidden="true" title={"Shift + " + key}>⇧{key}</kbd></Show></span>
       <strong>{t.name}</strong>
     </label>
   );
@@ -1691,7 +1691,7 @@ function App() {
             </div>
             <section class="tuningDeck" aria-label="Listening targets and correction styles">
               <section class="tunePicker" aria-labelledby="tune-target">
-                <header><h2 id="tune-target">Target</h2></header>
+                <header><h2 id="tune-target">Target</h2><span class="bankLegend">Shift + 1–4</span></header>
                 <div class="tuneOptions">
                   <fieldset class="targetKeys" disabled={!!busy()}>
                     <legend class="visuallyHidden">Listening target</legend>
@@ -1738,6 +1738,7 @@ function App() {
                   </details>
                 </div>
               </section>
+              <div class="tuneUtilities">
               <details class="limitBank" open={limitsOpen()} onToggle={e => setLimitsOpen(e.currentTarget.open)}>
                 <summary class="limitStrip">
                   <strong>Correction limits</strong>
@@ -1745,7 +1746,7 @@ function App() {
                     <span>Up to {formatLimitHz(settings().maxHz)}</span>
                     <span>Cut −{settings().maxCut} dB</span>
                     <span>{settings().maxBoost ? "Boost +" + settings().maxBoost + " dB" : "Boost off"}</span>
-                    <span>±{settings().flatness} dB</span>
+                    <span>Goal ±{settings().flatness} dB</span>
                     <span>{settings().maxBands} bands</span>
                     <span>Q {settings().q || "auto"}</span>
                   </span>
@@ -1781,6 +1782,7 @@ function App() {
                 <p class="hint">Band limit and boost apply to Auto match. Auto match and Closest match choose their own filter widths.</p>
               </details>
               <CalibrationPanel />
+              </div>
             </section>
             <section id="room-response" class="scope" tabindex="-1" aria-label="Room response">
                 <Curve
