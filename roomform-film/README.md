@@ -34,3 +34,11 @@ From this directory on macOS with Metal:
 cargo run --release -- preview 58s
 cargo run --release -- render -o Roomform-hackathon.mp4
 ```
+
+## Beginner listening study
+
+Play `Roomform-listening-study.mp4` for the separate 19.2-second audition. Two equal-length takes repeat the same drum passage at matched loudness. A uses illustrative room EQ and B uses the source recording.
+
+Music: [Funk Trunk by Ketsa](https://freemusicarchive.org/music/Ketsa/cc-by-free-to-use-for-anything/funk-trunk/), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The preview excerpts, repeats, filters and levels the recording. The illustration is original.
+
+To rebuild, run `cargo run --release --example listening -- render -o Roomform-listening-study.mp4` from this directory.
