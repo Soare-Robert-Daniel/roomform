@@ -23,9 +23,9 @@ pub fn audio() -> AudioMap<'static> {
         .map(|(i, cuts)| {
             // Run one continuous performance. Overlap the two aligned recordings
             // briefly as the algorithm selector moves, avoiding a cut mid-note.
-            let (start, end) = if i == 0 { (0., 14.15) } else { (13.85, 28.) };
-            let mut track = super::score::chamber(start..end, start, [-1.25, 2.75][i])
-                .fade_in(if i == 0 { 0.19 } else { 0.30 })
+            let (start, end) = if i == 0 { (0., 10.15) } else { (9.85, 20.) };
+            let mut track = super::score::chamber(start..end, start, [-1.25, 3.0][i])
+                .fade_in(if i == 0 { 2.0 } else { 0.30 })
                 .fade_out(if i == 0 { 0.30 } else { 0.09 });
             for &(hz, gain, q) in ROOM.iter().chain(cuts.iter()) {
                 track = track.peak(hz, gain, q);
@@ -55,8 +55,8 @@ fn label(x: i32, y: i32, size: i32, color: &'static str, words: &'static str) ->
 }
 
 pub fn bench(t: f32) -> Svgr<'static> {
-    let i = usize::from(t >= 14.);
-    let age = t % 14.;
+    let i = usize::from(t >= 10.);
+    let age = t % 10.;
     let ease = 1. - (-age * 3.).exp();
     let x = |f: f32| 720. + 990. * (f / 200.).log2() / 3.;
     let mut before = String::new();
@@ -78,9 +78,9 @@ pub fn bench(t: f32) -> Svgr<'static> {
     let names = ["Light touch", "Auto match"];
 
     let explanation = match i {
-        0 if age < 10. => "Listen for the ring in the strings.",
-        0 => "Keep listening. Auto match comes in next.",
-        _ => "Hear the ring soften as Auto match broadens the cuts.",
+        0 if age < 6. => "Light touch turns the loudest notes down a little.",
+        0 => "Listen for the ring in the strings.",
+        _ => "Auto match turns down more nearby notes. Hear the ring soften?",
     };
     let depths = [1.5, 9.4];
     // Read the Q of the higher filter independently from its gain on the meter.
@@ -97,8 +97,8 @@ pub fn bench(t: f32) -> Svgr<'static> {
     let focus_y = 679. - 23. * (response(FITS[i][1].0, ROOM) + response(FITS[i][1].0, FITS[i]));
     svgr!(<g><rect width="1920" height="1080" fill={PAPER}/>
       <path d="M0 0H1920V218L0 270Z" fill={PURPLE}/>
-      {label(92,105,38,INK,"CROSS-EXAMINATION    /    SIMULATED ROOM")}
-      {label(85,208,92,INK,"One target. Two fitting styles.")}
+      {label(92,105,38,INK,"TUNE AND LISTEN    /    EXAMPLE ROOM")}
+      {label(85,208,92,INK,"Hear two ways to soften the ring.")}
       <rect x="78" y="281" width="1756" height="596" rx="26" fill="#c6bdab" stroke={INK} stroke-width="7"/>
       <rect x="104" y="309" width="478" height="541" rx="12" fill="#332c3d"/>
       <rect x="127" y="330" width="432" height="151" rx="8" fill="#edd3a1" stroke={INK} stroke-width="5"/>
@@ -111,14 +111,14 @@ pub fn bench(t: f32) -> Svgr<'static> {
       <circle cx="310" cy="657" r="87" fill={INK}/><circle cx="310" cy="648" r="79" fill="#a49e97" stroke={INK} stroke-width="5"/>
       <circle cx="310" cy="646" r="63" fill="#d0c9b8" stroke="#887d73" stroke-width="3"/>
       <path d="M310 632v-56" transform={format!("rotate({dial} 310 652)")} stroke={INK} stroke-width="9"/>
-      {label(137,733,23,PAPER,"WIDTH")} {label(403,733,27,GREEN,if i==0{"Q 5.76"}else{"Q 1.13"})}
+      {label(137,733,23,PAPER,"WIDTH (Q)")} {label(403,733,27,GREEN,if i==0{"Q 5.76"}else{"Q 1.13"})}
       <rect x="129" y="765" width="426" height="67" rx="5" fill="#151c18"/>
       <circle cx="154" cy="798" r="7" fill={GREEN}/>
       {label(180,813,37,GREEN,names[i])}
       <rect x="611" y="307" width="1191" height="544" rx="18" fill="#625b58"/>
       <rect x="622" y="318" width="1167" height="522" rx="12" fill="#15241f"/>{grid}
       <path d="M720 445H1710M720 560H1710M720 794H1710" stroke="#627869" stroke-width="2" opacity=".45"/>
-      {label(700,366,36,PAPER,"Room response")}{label(1060,366,29,RED,"Original")}{label(1260,366,29,GREEN,"After EQ")}{label(1470,366,29,PAPER,"Target: flat")}
+      {label(700,366,36,PAPER,"Room response")}{label(1060,366,29,RED,"Original")}{label(1260,366,29,GREEN,"After EQ")}{label(1470,366,29,PAPER,"Goal")}
       <path d="M720 679H1710" stroke={PAPER} stroke-width="3" stroke-dasharray="9 10"/>
       <path d={format!("M{limit} 400V765")} opacity=".7" stroke={PURPLE} stroke-width="5" stroke-dasharray="12 9"/>
       <path d={before} fill="none" stroke={RED} stroke-width="5" stroke-dasharray="8 8"/>

@@ -1,18 +1,18 @@
 # The People vs the Room
 
-A 2-minute 52-second illustrated listening film. Every scene is drawn and animated in fframes. The rooms, response curves and phone player illustrate the workflow. The algorithms and printed filter values use Roomform’s actual fitting code on a simulated room.
+A 2-minute 24-second listening film. Animated instruments share the frame with close-ups captured from Roomform’s measurement controls and calibration dialog. The rooms, response curves and phone player illustrate the workflow. The algorithms and printed filter values use Roomform’s actual fitting code on a simulated room.
 
 ## Screening cues
 
 | Time | Picture and sound |
 | --- | --- |
 | 0:00–0:23 | An orchestral phrase takes on the exaggerated color of the illustrated room. At 0:13 the color drops away while the music continues. |
-| 0:23–0:41 | Place a microphone at the seat. A four-second sweep begins at 0:29, and the recorder draws its trace as the strings return. |
-| 0:41–0:58 | An animated recorder follows the target, trial and recheck. |
-| 0:58–1:36 | The listening desk holds its position. A six-second pickup leads to 16 seconds of original violin at 1:04. The corrected performance starts at 1:20. |
-| 1:36–2:04 | Canon in D plays continuously through the fitting bench, phone and credits. Light touch plays for 14 seconds, then Auto match takes over with the same target and range. |
-| 2:04–2:42 | Enter both bell filters on a phone. Gain controls the depth of the cut. Q controls its width. The correction becomes audible when EQ switches on at 2:37. |
-| 2:42–2:52 | The chamber players take the music out. |
+| 0:23–0:38 | Place the microphone, select Rising tone in the app, and start the four-second sweep at 0:29. |
+| 0:38–0:50 | Follow the pointer to Auto calibrate, see the actual confirmation, then watch the recorder check the result. |
+| 0:50–1:28 | Count three violin strokes. The original starts at 0:56 and the corrected replay at 1:12. The marks track attacks in the source recording, with the first three at 0.74, 1.66 and 2.56 seconds into each take. |
+| 1:28–1:48 | The last violin phrase fades into Canon in D. Light touch plays for ten seconds, then Auto match takes over. |
+| 1:48–2:16 | Enter both bell filters on a phone. Turning EQ on at 2:12 applies the settings to the music. |
+| 2:16–2:24 | The chamber players take the music out. |
 
 ## Filter bench
 

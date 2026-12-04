@@ -30,13 +30,13 @@ fn opening(range: Range<f32>, gain: f32) -> AudioTrack<'static> {
     cue(CANON, range, offset, gain).fade_curve(FadeCurve::SCurve)
 }
 
-// Relative to the start of Settings: timeline 96s is source 178s.
+// Relative to the start of Settings: timeline 88s is source 178s.
 pub fn chamber(range: Range<f32>, offset_from_settings: f32, gain: f32) -> AudioTrack<'static> {
     cue(CANON, range, 178. + offset_from_settings, gain).fade_curve(FadeCurve::SCurve)
 }
 
 fn phone_bed(range: Range<f32>, gain: f32) -> AudioTrack<'static> {
-    let offset = range.start - 96.;
+    let offset = range.start - 88.;
     chamber(range, offset, gain)
         .peak(480., 9., 1.6)
         .peak(900., 9., 3.)
@@ -44,7 +44,7 @@ fn phone_bed(range: Range<f32>, gain: f32) -> AudioTrack<'static> {
 
 pub fn music() -> AudioMap<'static> {
     const ROOM_SWITCH: f32 = 13.;
-    const PHONE_SWITCH: f32 = 124. + 17.45 * 1.9;
+    const PHONE_SWITCH: f32 = 108. + 17.45 * 1.4;
     const HALF_FADE: f32 = 0.075;
 
     AudioMap::from([
@@ -63,17 +63,20 @@ pub fn music() -> AudioMap<'static> {
         cue("sweep.wav", 29. ..33., 0., 1.)
             .fade_in(0.15)
             .fade_out(0.36),
-        opening(32.8..59.6, 2.4).fade_in(1.8).fade_out(2.5),
-        cue(ORCHESTRA, 58. ..64., GUIDED_OFFSET - 6., 10.5)
+        opening(32.8..51.6, 2.4).fade_in(1.8).fade_out(2.5),
+        cue(ORCHESTRA, 50. ..56., GUIDED_OFFSET - 6., 10.5)
             .fade_in(1.4)
             .fade_out(0.18),
-        radio(cue(ORCHESTRA, 64. ..80., GUIDED_OFFSET, -7.35)),
-        cue(ORCHESTRA, 80. ..96., GUIDED_OFFSET, -0.75),
+        radio(cue(ORCHESTRA, 56. ..72., GUIDED_OFFSET, -7.35)),
+        // Let the corrected phrase resolve for two extra seconds as the Canon enters.
+        cue(ORCHESTRA, 72. ..90., GUIDED_OFFSET, -0.75)
+            .fade_curve(FadeCurve::SCurve)
+            .fade_out(2.),
         // The settings scene uses the same Canon recording and source clock.
-        phone_bed(123.91..PHONE_SWITCH + HALF_FADE, -3.2)
+        phone_bed(107.91..PHONE_SWITCH + HALF_FADE, -3.2)
             .fade_in(0.09)
             .fade_out(HALF_FADE * 2.),
-        phone_bed(PHONE_SWITCH - HALF_FADE..172., 3.45)
+        phone_bed(PHONE_SWITCH - HALF_FADE..144., 3.45)
             .peak(461., -7.4, 1.99)
             .peak(981., -9.4, 1.13)
             .fade_in(HALF_FADE * 2.)

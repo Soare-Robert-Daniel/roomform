@@ -169,22 +169,22 @@ fn eq(t: f32) -> Svgr<'static> {
 
 pub fn enter(t: f32) -> Svgr<'static> {
     let (a, b, c, detail) = if t < 4. {
-        ("Open the", "parametric", "EQ.", "In your music player")
+        ("Open your", "player’s EQ.", "", "Choose Parametric EQ.")
     } else if t < 6.45 {
-        ("Place the", "first bell.", "", "461 Hz")
-    } else if t < 8.05 {
-        ("Gain sets", "the depth.", "", "Cut by 7.4 dB")
-    } else if t < 10.35 {
-        ("Higher Q,", "narrower", "cut.", "Set Q to 1.99")
-    } else if t < 17.45 {
         (
-            "Enter the",
-            "second bell.",
+            "Tap + Bell.",
+            "Set 461 Hz.",
             "",
-            "Copy row two.",
+            "Pick the pitch to turn down.",
         )
+    } else if t < 8.05 {
+        ("Lower the", "gain.", "", "This pitch gets quieter.")
+    } else if t < 10.35 {
+        ("Raise Q", "to 1.99.", "", "Fewer nearby notes change.")
+    } else if t < 17.45 {
+        ("Tap + Bell", "again.", "", "Copy the second row.")
     } else {
-        ("EQ on.", "Listen.", "", "Both filters are playing.")
+        ("Turn EQ on.", "", "", "Hear both changes together.")
     };
     let step = if t < 1.8 {
         player(t)
@@ -201,7 +201,7 @@ pub fn enter(t: f32) -> Svgr<'static> {
     };
     svgr!(<g><rect width="1920" height="1080" fill={PAPER}/>
       <path d="M966 0H1920V1080H643Z" fill={VIOLET}/>
-      <g transform="translate(81 107) rotate(-3)"><rect width="519" height="79" fill={INK}/>{text(23,55,43,LIME,"TRANSFER THE FILTERS")}</g>
+      <g transform="translate(81 107) rotate(-3)"><rect width="407" height="79" fill={INK}/>{text(23,55,43,LIME,"ON YOUR PHONE")}</g>
       <g transform="translate(80 800) rotate(-1)">
         <path d="M0 0h520v205l-17-7-17 7-17-7-17 7-17-7-17 7H0Z" fill="#EFE1BF" stroke={INK} stroke-width="3"/>
         {text(20,46,29,INK,"ROOMFORM   /   EQ VALUES")}
@@ -215,6 +215,6 @@ pub fn enter(t: f32) -> Svgr<'static> {
        <rect x="13" y="13" width="1189" height="601" rx="56" fill={INK}/>
        <rect x="20" y="274" width="15" height="77" rx="8" fill="#403748"/>
        {step}<rect x="483" y="586" width="244" height="6" rx="4" fill={MUTED}/>
-      </g>{text(818,967,34,INK,"Illustrative phone player with parametric EQ")}
+      </g>{text(818,967,34,INK,"Example music player with parametric EQ")}
     </g>)
 }

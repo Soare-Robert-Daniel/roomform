@@ -146,25 +146,22 @@ fn recorder(passes: &[Pass], target: bool, tag: &'static str) -> Svgr<'static> {
       <rect x="54" y="388" width="78" height="28" rx="9" fill={INK}/><circle cx="76" cy="402" r="7" fill={if passes.is_empty(){PAPER}else{LIME}}/>
       {text(160,424,41,INK,tag)}
       <path d="M846 375v50m14-50v50m14-50v50m14-50v50m14-50v50m14-50v50" stroke={PLUM} stroke-width="6"/>
-      {text(58,562,30,PLUM,"Illustrative seat response")}
+      {text(58,562,30,PLUM,"Example reading at the sofa")}
     </g>)
 }
 
 pub fn measure(t: f32) -> Svgr<'static> {
     let (line, small) = if t < 6. {
-        (
-            "Place the mic where you listen.",
-            "Set it at ear height on the sofa.",
-        )
+        ("Put the mic where you sit.", "Set it level with your ears.")
     } else if t < 10. {
         (
-            "Play the four-second sweep.",
-            "The pitch rises from low to high.",
+            "Press Start measurement.",
+            "The tone rises for four seconds.",
         )
     } else {
         (
-            "Read what the room adds.",
-            "These two peaks mark notes that arrive louder at the seat.",
+            "Two notes stand out.",
+            "Each bump is a louder note at the sofa.",
         )
     };
     let progress = ((t - 6.) / 4.).clamp(0., 1.);
@@ -173,20 +170,17 @@ pub fn measure(t: f32) -> Svgr<'static> {
 }
 
 pub fn calibrate(t: f32) -> Svgr<'static> {
-    let (line, small) = if t < 5. {
+    let (line, small) = if t < 3.6 {
+        ("Choose Even balance.", "Aim for a flat line.")
+    } else if t < 8. {
         (
-            "Choose Even balance.",
-            "The dashed line is the target at your seat.",
-        )
-    } else if t < 11. {
-        (
-            "Compare the corrections.",
-            "Roomform measures each candidate against that target.",
+            "Press Auto calibrate.",
+            "Roomform tries a few settings at your seat.",
         )
     } else {
         (
-            "Retest the closest match.",
-            "Keep the correction if the improvement repeats.",
+            "Does it work twice?",
+            "Roomform plays the tone again to check.",
         )
     };
     let trace = [
@@ -196,25 +190,25 @@ pub fn calibrate(t: f32) -> Svgr<'static> {
         },
         Pass {
             index: 1,
-            progress: ((t - 5.) / 2.5).clamp(0., 1.),
+            progress: ((t - 3.6) / 1.8).clamp(0., 1.),
         },
         Pass {
             index: 2,
-            progress: ((t - 8.) / 2.5).clamp(0., 1.),
+            progress: ((t - 5.8) / 1.8).clamp(0., 1.),
         },
         Pass {
             index: 3,
-            progress: ((t - 11.4) / 3.2).clamp(0., 1.),
+            progress: ((t - 8.) / 2.7).clamp(0., 1.),
         },
     ];
-    let n = if t < 5. {
+    let n = if t < 3.6 {
         1
-    } else if t < 8. {
+    } else if t < 5.8 {
         2
-    } else if t < 11.4 {
+    } else if t < 8. {
         3
     } else {
         4
     };
-    svgr!(<g>{terrace("AUTO CALIBRATION",line,small)}{dial(t)}{recorder(&trace[..n],true,["Original","Candidate 1","Candidate 2","Repeat measurement"][n-1])}</g>)
+    svgr!(<g>{terrace("AUTO CALIBRATION",line,small)}{dial(t)}{recorder(&trace[..n],true,["Original","First setting","Second setting","Checking again"][n-1])}</g>)
 }

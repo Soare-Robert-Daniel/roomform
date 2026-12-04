@@ -97,7 +97,7 @@ pub fn opening(t: f32) -> Svgr<'static> {
         <g transform="rotate(-6 232 371)">{label(128,385,106,RED,"versus")}</g>
         <g transform="translate(85 492) rotate(-4) scale(1.34)">{room_title()}</g>
         <g transform="rotate(-4 153 477)">{label(100,473,67,PAPER,"THE")}</g>
-        {label(86,983,38,PAPER,"A Roomform sound trial")}
+        {label(86,983,38,PAPER,"Listen to the violins.")}
       </g>
       <g transform={format!("translate({} {}) rotate({} 1460 500)",200.*(1.-incoming),-120.*(1.-incoming),4.+12.*(1.-incoming))}>
         <rect x="1082" y="126" width="692" height="757" fill={INK}/>
@@ -227,7 +227,7 @@ pub fn room(t: f32) -> Svgr<'static> {
       <g transform="translate(793 445) rotate(-2 190 90)">
         <rect x="5" y="9" width="389" height="158" rx="8" fill={INK}/>
         <rect width="389" height="158" rx="8" fill="#302738" stroke={INK} stroke-width="5"/>
-        {label(17,45,33,PAPER,"900 Hz")}{label(17,116,33,PAPER,"Highs")}
+        {label(17,45,33,PAPER,"Ring")}{label(17,116,33,PAPER,"Detail")}
         <path d="M134 45h229m-229 70h229" stroke="#716374" stroke-width="7"/>
         <path d="M239 24v111" stroke={PAPER} stroke-width="3" stroke-dasharray="6 7"/>
         <path d={format!("M239 45h{band_width} M239 115h-{}",shelf_width)} stroke={RED} stroke-width="12"/>
@@ -242,7 +242,7 @@ pub fn room(t: f32) -> Svgr<'static> {
       {halo}<circle cx="1477" cy="639" r="10" fill={RED} stroke={INK} stroke-width="4"/>
       <g transform="translate(700 720) rotate(-3)"><rect width="275" height="53" fill={INK}/>{label(14,39,33,PAPER,"DIRECT SOUND")}</g>
       <g transform="translate(1051 374) rotate(5)"><rect width="233" height="51" fill={PAPER}/>{label(13,38,33,INK,"REFLECTION")}</g>
-      {label(100,1036,59,INK,if !corrected{"Listen for the boxy ring and muffled highs."}else if t<5.35{"Hear the ring drop away and the highs open up."}else{"Next, measure the sound at your own seat."})}
+      {label(100,1036,59,INK,if !corrected{"Do the violins sound like they’re behind a door?"}else if t<5.35{"Same players. Can you hear each note more clearly?"}else{"Next, measure the sound at your own seat."})}
       <g opacity={1.-ease(t,0.19,0.30)}>{single(t+6.,960.-550.*cone,540.+175.*cone,1205.-1151.*cone)}</g>
     </g>)
 }

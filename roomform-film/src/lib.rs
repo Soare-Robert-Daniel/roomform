@@ -1,4 +1,5 @@
 mod audition;
+mod controls;
 mod exhibits;
 mod phone;
 mod score;
@@ -13,12 +14,24 @@ use fframes::{
 include_media_dir!(pub struct RoomformFilmMedia, "media", stereo);
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
-// A travelling diagonal edge keeps small type readable on either side of the edit.
-fn wipe<'a>(previous: Svgr<'a>, next: Svgr<'a>, p: f32, id: &'static str) -> Svgr<'a> {
-    let edge = -90. + 2100. * p.clamp(0., 1.);
-    let mask = format!("M-200 0H{}L{} 1080H-200Z", edge + 75., edge - 75.);
-    svgr!(<g>{previous}<defs><clipPath id={id}><path d={mask}/></clipPath></defs>
-        <g clip-path={format!("url(#{id})")}>{next}</g></g>)
+// A close-up of a piece of the outgoing instrument carries the cut. The
+// needle belongs to the listening desk; the paper belongs to the EQ handoff.
+fn handoff<'a>(old: Svgr<'a>, next: Svgr<'a>, p: f32, paper: bool) -> Svgr<'a> {
+    let edge = -210. + 2390. * p;
+    let mask = format!("M-240 0H{}L{} 1080H-240Z", edge + 82., edge - 82.);
+    let prop = if paper {
+        svgr!(<g><path d="M-65 -120H100V1210H-65Z" fill="#F8E7C3" stroke="#302738" stroke-width="5"/>
+          <path d="M-45 0v1080" stroke="#BB8762" stroke-width="5" stroke-dasharray="14 16"/>
+          <path d="M12 0v1080" stroke="#C8B99A" stroke-width="3"/></g>)
+    } else {
+        svgr!(<g><path d="M-16 -100H16V1210H-16Z" fill="#181E1B"/>
+          <path d="M-5 -100H5V1210H-5Z" fill="#FFB568"/>
+          <path d="M-47 320h94v111l-47 45-47-45Z" fill="#EDF0D9" stroke="#191424" stroke-width="6"/>
+          <path d="M-24 352h48m-48 18h48" stroke="#6B786D" stroke-width="5"/></g>)
+    };
+    svgr!(<g>{old}<defs><clipPath id="handoff"><path d={mask}/></clipPath></defs>
+      <g clip-path="url(#handoff)">{next}</g>
+      <g transform={format!("translate({} 0) skewX(-8.64)",edge+82.)}>{prop}</g></g>)
 }
 
 #[derive(Debug)]
@@ -69,14 +82,16 @@ impl Scene for Act {
             Verdict => &Export,
             Charge | Witness => return current,
         };
-        if t < 0.8 {
-            let p = (t / 0.8).clamp(0., 1.);
-            return wipe(
-                previous.draw(previous.seconds() - 1. / 30., ctx),
-                current,
-                p * p * (3. - 2. * p),
-                "sceneEdge",
-            );
+        let span = if matches!(self, Settings) { 1.65 } else { 0.72 };
+        if t < span {
+            let u = (t / span).clamp(0., 1.);
+            let p = u * u * (3. - 2. * u);
+            let old = previous.draw(previous.seconds() - 1. / 30., ctx);
+            // The same recorder stays on the desk across both steps.
+            if matches!(self, Calibrate | Verdict) {
+                return svgr!(<g>{old}<g opacity={p}>{current}</g></g>);
+            }
+            return handoff(old, current, p, matches!(self, Measure | Export));
         }
         current
     }
@@ -87,23 +102,24 @@ impl Act {
         match self {
             Charge => 9.,
             Witness => 14.,
-            Measure => 18.,
-            Calibrate => 17.,
-            Listen | Export => 38.,
-            Settings => 28.,
-            Verdict => 10.,
+            Measure => 15.,
+            Calibrate => 12.,
+            Listen => 38.,
+            Export => 28.,
+            Settings => 20.,
+            Verdict => 8.,
         }
     }
     fn draw<'a>(&'a self, t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         match self {
             Charge => trial::opening(t * 6. / 9.),
             Witness => trial::room(t * 0.5),
-            Measure => exhibits::measure(t),
-            Calibrate => exhibits::calibrate(t),
+            Measure => controls::insert(exhibits::measure(t), t, false, ctx),
+            Calibrate => controls::insert(exhibits::calibrate(t), t, true, ctx),
             Listen => audition::listen(t, ctx),
             Settings => settings::bench(t),
-            Export => phone::enter(t / 1.9),
-            Verdict => trial::verdict(t * 0.7),
+            Export => phone::enter(t / 1.4),
+            Verdict => trial::verdict(t * 0.875),
         }
     }
 }
