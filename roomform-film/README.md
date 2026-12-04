@@ -1,6 +1,10 @@
-# Roomform hackathon demo
+# Roomform hackathon ad
 
-A narrated 79-second landscape film for a live presentation. The opening and closing illustrations follow a listener from a sofa to a kitchen counter. The walkthrough uses captures from Roomform's example mode. The A/B passage is an original synthesized illustration of a bass change.
+A 31-second, music-led spot for a widescreen presentation. A listener sits down, places a microphone, measures the room, picks a target and compares the correction. The room-response chart comes from Roomform’s example mode. The A/B switch applies an illustrative 6 dB cut at 130 Hz to the continuing soundtrack.
+
+## Music
+
+“Bossa Antigua” by Kevin MacLeod, from Roomform’s bundled playlist. The ad uses an excerpt with fades, a gain adjustment and an illustrative EQ change. [Original recording](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069) · [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Preview and export
 
@@ -11,4 +15,4 @@ cargo run --release -- preview 0s
 cargo run --release -- render -o Roomform-hackathon.mp4
 ```
 
-The shot timing, embedded audio and screen captures are in `src/lib.rs`. The two room illustrations are in `src/room.rs`. The sweep is the app's four-second logarithmic probe. The voice is locally generated English narration. To recreate the simulated A/B audio, compile `tools/example-audio.rs` with rustc and run it from this directory.
+The shot timing and music mix are in `src/lib.rs`. The two room illustrations are in `src/room.rs`.
