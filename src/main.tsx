@@ -54,7 +54,7 @@ import {
 import { Curve, CutCurve } from "./Visual";
 import "./style.css";
 
-import { probes, probeSeconds, sweepStartHz, sweepEndHz, type Probe } from "./probe";
+import { probes, makeProbe, sweepFrequency, probeSeconds, sweepStartHz, sweepEndHz, type Probe } from "./probe";
 import { tracks, listeningPicks } from "./tracks";
 import { registerStudioTools } from "./webmcp";
 const formatLimitHz = (hz: number) => hz >= 1000 ? hz / 1000 + " kHz" : hz + " Hz";
@@ -300,31 +300,29 @@ const TargetSpark = (props: { id: TargetId }) => (
     <path d={targetSparkPath(props.id)} class="sparkLine" />
   </svg>
 );
+const probePaths = new Map<Probe, string>();
+function probePath(kind: Probe) {
+  const cached = probePaths.get(kind);
+  if (cached) return cached;
+  const count = 48;
+  let heights: number[];
+  if (kind === "sweep") {
+    heights = Array.from({ length: count }, (_, i) =>
+      (sweepFrequency(probeSeconds * i / (count - 1)) - sweepStartHz) / (sweepEndHz - sweepStartHz));
+  } else {
+    // One millisecond of the deterministic test signal, beyond its fade-in.
+    const samples = makeProbe(kind, 48000).subarray(48000, 48000 + count);
+    const peak = Math.max(...samples.map(Math.abs));
+    heights = Array.from(samples, sample => 0.5 + 0.5 * sample / peak);
+  }
+  const path = heights.map((h, i) => (i ? "L" : "M") + (i + 1) + " " + (15 - h * 13).toFixed(2)).join(" ");
+  probePaths.set(kind, path);
+  return path;
+}
 const ProbeGlyph = (props: { kind: Probe }) => (
-  <svg class="probeGlyph" viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
-    {props.kind === "sweep" ? (
-      <path d="M1 8 Q4 2 7 8 T13 8 Q15.5 2 18 8 T22 8 Q23.8 2.5 25.5 8 T28.5 8 Q29.8 3 31 8 T33.2 8 Q34.1 3.2 35 8 T36.8 8 L39 8" />
-    ) : props.kind === "pink" ? (
-      <g class="glyphBars">
-        <rect x="2" y="2" width="3" height="12" rx="1" />
-        <rect x="7" y="3.5" width="3" height="10.5" rx="1" />
-        <rect x="12" y="5" width="3" height="9" rx="1" />
-        <rect x="17" y="6.5" width="3" height="7.5" rx="1" />
-        <rect x="22" y="8" width="3" height="6" rx="1" />
-        <rect x="27" y="9.5" width="3" height="4.5" rx="1" />
-        <rect x="32" y="11" width="3" height="3" rx="1" />
-      </g>
-    ) : (
-      <g class="glyphBars">
-        <rect x="2" y="5" width="3" height="9" rx="1" />
-        <rect x="7" y="4" width="3" height="10" rx="1" />
-        <rect x="12" y="6" width="3" height="8" rx="1" />
-        <rect x="17" y="4.5" width="3" height="9.5" rx="1" />
-        <rect x="22" y="5.5" width="3" height="8.5" rx="1" />
-        <rect x="27" y="4" width="3" height="10" rx="1" />
-        <rect x="32" y="5" width="3" height="9" rx="1" />
-      </g>
-    )}
+  <svg class="probeGlyph" viewBox="0 0 50 18" width="50" height="18" aria-hidden="true">
+    <title>{props.kind === "sweep" ? "Sweep frequency over four seconds" : "One millisecond of the noise waveform"}</title>
+    <path d={probePath(props.kind)} />
   </svg>
 );
 const stepHashes = ["#setup", "#measure", "#tune"];
@@ -1497,11 +1495,11 @@ function App() {
                     <strong>{probe.name}</strong>
                     <ProbeGlyph kind={id} />
                   </span>
-                  <small>{probeLines[id]}</small>
                 </label>
               )}
             </For>
           </fieldset>
+          <p class="probeDescription" aria-live="polite">{probeLines[method()]}</p>
           </div>
           <p class="hint">Start at low volume. The test takes four seconds; stay quiet until it ends.</p>
           <Show when={saved()}>

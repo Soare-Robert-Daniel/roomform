@@ -9,9 +9,11 @@ export const probeSeconds = 4;
 export const sweepStartHz = 30;
 export const sweepEndHz = 12000;
 
+const sweepLogRatio = Math.log(sweepEndHz / sweepStartHz);
+export const sweepFrequency = (seconds: number) => sweepStartHz * Math.exp(sweepLogRatio * seconds / probeSeconds);
+
 export function makeProbe(method: Probe, rate: number) {
   const samples = new Float32Array(rate * probeSeconds);
-  const ratio = Math.log(sweepEndHz / sweepStartHz);
   let seed = 2027, sum = 0, peak = 0;
   const rows = new Float32Array(16);
   const random = () => {
@@ -21,7 +23,7 @@ export function makeProbe(method: Probe, rate: number) {
   for (let i = 0; i < samples.length; i++) {
     let v: number;
     if (method === "sweep") {
-      v = Math.sin(2 * Math.PI * probeSeconds * sweepStartHz / ratio * Math.expm1(i / samples.length * ratio));
+      v = Math.sin(2 * Math.PI * probeSeconds * sweepStartHz / sweepLogRatio * Math.expm1(i / samples.length * sweepLogRatio));
     } else if (method === "white") {
       v = random();
     } else {
