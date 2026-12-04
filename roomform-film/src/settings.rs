@@ -1,4 +1,4 @@
-use fframes::{AudioMap, AudioTimestamp::Second, AudioTrack, FadeCurve, Svgr, svgr};
+use fframes::{AudioMap, Svgr, svgr};
 use std::fmt::Write;
 
 type Bell = (f32, f32, f32); // frequency, gain, Q
@@ -24,11 +24,9 @@ pub fn audio() -> AudioMap<'static> {
             // Run one continuous performance. Overlap the two aligned recordings
             // briefly as the algorithm selector moves, avoiding a cut mid-note.
             let (start, end) = if i == 0 { (0., 14.15) } else { (13.85, 28.) };
-            let mut track = AudioTrack::new("funkorama.m4a", Second(start)..Second(end))
-                .offset(9.9 + start)
-                .gain_db([-3.0, -1.6][i])
+            let mut track = super::score::chamber(start..end, start, [-1.25, 2.75][i])
                 .fade_in(if i == 0 { 0.19 } else { 0.30 })
-                .fade_out(if i == 0 { 0.30 } else { 0.09 }).fade_curve(FadeCurve::SCurve);
+                .fade_out(if i == 0 { 0.30 } else { 0.09 });
             for &(hz, gain, q) in ROOM.iter().chain(cuts.iter()) {
                 track = track.peak(hz, gain, q);
             }
@@ -80,7 +78,7 @@ pub fn bench(t: f32) -> Svgr<'static> {
     let names = ["Light touch", "Auto match"];
 
     let explanation = match i {
-        0 if age < 10. => "Light touch leaves the groove close to the original.",
+        0 if age < 10. => "Listen for the ring in the strings.",
         0 => "Keep listening. Auto match comes in next.",
         _ => "Hear the ring soften as Auto match broadens the cuts.",
     };

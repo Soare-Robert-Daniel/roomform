@@ -84,7 +84,7 @@ fn player(t: f32) -> Svgr<'static> {
         let height=17.+62.*angle.sin().abs();
         svgr!(<rect x={115+i*39} y={304.-height/2.} width="13" height={height} rx="5" fill={if i<8{LIME}else{MUTED}}/>)
     }).collect::<Vec<_>>();
-    svgr!(<g>{text(72,108,38,MUTED,"NOW PLAYING")}{text(73,228,82,PAPER,"Funkorama")}{bars}
+    svgr!(<g>{text(72,108,38,MUTED,"NOW PLAYING")}{text(73,228,82,PAPER,"Canon in D")}{bars}
       <rect x="72" y="393" width="1068" height="106" rx="19" fill={PANEL}/>
       <path d="M113 431h70m-70 23h70m-47-34v22m29 0v24" fill="none" stroke={LIME} stroke-width="6"/>
       {text(214,466,49,PAPER,"Equalizer")}{text(1066,465,52,MUTED,"›")}{touch(812,445,t-1.13)}</g>)

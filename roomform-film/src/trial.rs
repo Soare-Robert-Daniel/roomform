@@ -114,9 +114,9 @@ pub fn opening(t: f32) -> Svgr<'static> {
     </g>)
 }
 
-fn sofa(t: f32, impact: f32) -> Svgr<'static> {
+fn sofa(t: f32, impact: f32, open: f32) -> Svgr<'static> {
     let twitch = (t * TAU * 1.6).sin();
-    let squeeze = 1. - 0.055 * impact;
+    let squeeze = 1. - 0.075 * impact;
     svgr!(<g stroke={INK} stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
       <path d="M56 202L48 234H68L80 208M355 205L365 234H384L381 201" fill={INK}/>
       <g transform={format!("translate(0 {}) scale({} {})",213.*(1.-squeeze),1.+impact*0.012,squeeze)}>
@@ -131,7 +131,7 @@ fn sofa(t: f32, impact: f32) -> Svgr<'static> {
         <ellipse cx="182" cy="66" rx="14" ry="20" fill={PAPER} stroke-width="4"/>
         <circle cx="143" cy="71" r="5" fill={INK}/><circle cx="176" cy="69" r="5" fill={INK}/>
       </g>
-      <path d="M133 39l26 7M172 43l25 -13M152 101q13 -17 29 -6" fill="none" stroke-width="5"/></g>
+      <path d={format!("M133 {}l26 {}M172 {}l25 {}M147 98q19 {} 41 {}",39.+5.*open,7.-10.*open,43.-3.*open,-13.+20.*open,-20.+38.*open,-6.+3.*open)} fill="none" stroke-width="5"/></g>
     </g>)
 }
 
@@ -171,15 +171,26 @@ pub fn room(t: f32) -> Svgr<'static> {
         }
     };
     let impact = arrive(direct) + arrive(incident + return_path);
-    let cone = ease(t, 0., 0.85);
+    // Animation clock is half-speed. The music switches at local 4.00 s.
+    let corrected = t >= 2.;
+    let settled = ease(t, 2., 2.26);
+    let motion = 1. - 0.84 * settled;
+    let cone = ease(t, 0., 0.24);
     let draw_direct = 1. - ease(t, 0.6, 1.64);
     let draw_reflected = 1. - ease(t, 0.7, 2.1);
-    let frameswing = 8. * (t * 9.).sin() * (-0.75 * t).exp() + impact * 1.8;
-    let bolt = ease(t, 4.2, 4.5) * (1. - ease(t, 5.8, 6.12));
+    let frameswing = motion * (8. * (t * 15.).sin() + impact * 4.);
+    let band_width = 119. * (1. - settled);
+    let shelf_width = 80. * (1. - settled);
+    let pulse = (t * 3.1).fract();
+    let halo = (0..3).map(|i|{
+        let u=(pulse+i as f32/3.).fract();
+        svgr!(<ellipse cx="1477" cy="639" rx={26.+(85.+54.*motion)*u} ry={13.+(38.+39.*motion)*u} fill="none" stroke={if corrected{PAPER}else{LIME}} stroke-width={3.+9.*motion} opacity={(1.-u)*0.82}/>)
+    }).collect::<Vec<_>>();
     svgr!(<g>
       <rect width="1920" height="1080" fill={LIME}/>
       <path d="M0 156L1920 91V0H0Z" fill={INK}/>
-      <g transform="rotate(-2 90 123)">{label(90,119,76,PAPER,"The sofa takes the stand.")}</g>
+      <g transform="rotate(-1 90 100)">{label(81,105,82,PAPER,if corrected{"Corrected"}else{"Original"})}</g>
+      {label(1138,79,42,PAPER,"EXAGGERATED ROOM DEMO")}
       <g transform="translate(1535 112)">{pattern(INK)}</g>
       <path d="M91 267L1600 218L1825 317L1810 902L127 952Z" fill={INK}/>
       <path d="M123 281L1598 239L1789 323L1768 871L153 924Z" fill={VIOLET}/>
@@ -212,70 +223,56 @@ pub fn room(t: f32) -> Svgr<'static> {
         <circle cx="410" cy="715" r={19.+2.*(t*TAU*2.).sin()} fill={INK}/>
         <path d="M399 795v47m-62 7l135 -10" fill="none" stroke={INK} stroke-width="12"/>
       </g>
-      <g transform="translate(1180 579) scale(.99)">{sofa(t,impact)}</g>
+      <g transform="translate(1180 579) scale(.99)">{sofa(t,impact*motion,settled)}</g>
+      <g transform="translate(793 445) rotate(-2 190 90)">
+        <rect x="5" y="9" width="389" height="158" rx="8" fill={INK}/>
+        <rect width="389" height="158" rx="8" fill="#302738" stroke={INK} stroke-width="5"/>
+        {label(17,45,33,PAPER,"900 Hz")}{label(17,116,33,PAPER,"Highs")}
+        <path d="M134 45h229m-229 70h229" stroke="#716374" stroke-width="7"/>
+        <path d="M239 24v111" stroke={PAPER} stroke-width="3" stroke-dasharray="6 7"/>
+        <path d={format!("M239 45h{band_width} M239 115h-{}",shelf_width)} stroke={RED} stroke-width="12"/>
+        <circle cx={239.+band_width} cy="45" r="8" fill={PAPER}/><circle cx={239.-shelf_width} cy="115" r="8" fill={PAPER}/>
+      </g>
       <path d="M518 697L1477 639" stroke-dasharray="965" stroke-dashoffset={965.*draw_direct} fill="none" stroke={INK} stroke-width="8"/>
       <path d="M518 697L1045 323L1477 639" stroke-dasharray="1200" stroke-dashoffset={1200.*draw_reflected} fill="none" stroke={PAPER} stroke-width="12"/>
       <path d="M518 697L1045 323L1477 639" opacity={1.-draw_reflected} fill="none" stroke={INK} stroke-dasharray="16 12" stroke-width="5"/>
       <circle opacity={if travel<direct {1.}else{0.}} cx={direct_x} cy={direct_y} r="12" fill={LIME} stroke={INK} stroke-width="4"/>
       <circle opacity={if travel<incident+return_path {1.}else{0.}} cx={ray_x} cy={ray_y} r="13" fill={RED} stroke={INK} stroke-width="4"/>
       <g transform="rotate(-3 1030 324)"><path d="M1014 321l-18 -26m34 14l-2 -31m22 22l13 -28" stroke={INK} stroke-width="7"/></g>
-      <circle cx="1477" cy="639" r="10" fill={RED} stroke={INK} stroke-width="4"/>
+      {halo}<circle cx="1477" cy="639" r="10" fill={RED} stroke={INK} stroke-width="4"/>
       <g transform="translate(700 720) rotate(-3)"><rect width="275" height="53" fill={INK}/>{label(14,39,33,PAPER,"DIRECT SOUND")}</g>
       <g transform="translate(1051 374) rotate(5)"><rect width="233" height="51" fill={PAPER}/>{label(13,38,33,INK,"REFLECTION")}</g>
-      <g opacity={bolt} transform={format!("translate(1500 {}) rotate(-5)",552.-16.*bolt)}>
-        <path d="M0 -81h242l-1 75H68L40 19l2 -25H0Z" fill={PAPER} stroke={INK} stroke-width="5"/>
-        {label(18,-27,38,INK,"Right here!")}
-      </g>
-      {label(125,1026,56,INK,if t<4.4{"Some notes get louder right where you sit."}else{"Next, a rising tone measures the room."})}
-      <g opacity={1.-ease(t,0.77,1.05)}>{single(t+6.,960.-550.*cone,540.+175.*cone,1205.-1151.*cone)}</g>
+      {label(100,1036,59,INK,if !corrected{"Listen for the boxy ring and muffled highs."}else if t<5.35{"Hear the ring drop away and the highs open up."}else{"Next, measure the sound at your own seat."})}
+      <g opacity={1.-ease(t,0.19,0.30)}>{single(t+6.,960.-550.*cone,540.+175.*cone,1205.-1151.*cone)}</g>
     </g>)
 }
 
-fn kit(t: f32) -> Svgr<'static> {
-    let beat = t * 101. / 60.;
-    let angle = |phase: f32| {
-        let p = (beat + phase).fract();
-        -48. * (-7. * p).exp() + 10. * (p * TAU).sin()
+// A chamber player bows one sustained line as the end card comes in.
+fn string_player(t: f32, cello: bool) -> Svgr<'static> {
+    let bow = (t * 2.8 + if cello { 0.8 } else { 0. }).sin();
+    let coat = if cello { VIOLET } else { RED };
+    let instrument = if cello {
+        "translate(69 109) scale(.83)"
+    } else {
+        "translate(114 169) rotate(-63) scale(.52)"
     };
-    svgr!(<g stroke={INK} stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M37 298v89m-32 19 32 -21 38 14M379 220v150m-31 16 31 -18 26 15" fill="none" stroke={PAPER} stroke-width="5"/>
-      <g transform={format!("rotate({} 380 205)",0.20*angle(0.5))}><path d="M301 204q77 -34 156 -1q-61 25 -156 1Z" fill={LIME}/><circle cx="380" cy="197" r="6" fill={INK}/></g>
-      <g transform={format!("translate(0 {})",4.*(beat*TAU).sin())}>
-        <path d="M146 208q-59 -97 39 -132q82 -17 99 55q4 56 -33 81Z" fill={RED}/>
-        <path d="M142 115q-7 -67 65 -81q52 -5 72 43l29 13q-19 20 -83 19q-37 0 -81 26Z" fill={INK}/>
-        <path d="M146 111q46 -30 105 -30" fill="none" stroke={LIME} stroke-width="6"/>
-        <ellipse cx="187" cy="143" rx="8" ry="13" fill={INK}/><ellipse cx="226" cy="136" rx="8" ry="13" fill={INK}/>
-        <path d="M179 177q25 12 52 -7" fill="none" stroke-width="5"/>
-        <path d="M152 208q35 -28 80 -25l26 52 -75 39 -48 -20Z" fill={PAPER}/>
-      </g>
-      <g transform={format!("rotate({} 156 215)",angle(0.))}><path d="M156 215q-32 30 -62 12" fill="none" stroke-width="13"/><path d="M88 228l-51 -65" stroke={PAPER} stroke-width="7"/><ellipse cx="95" cy="225" rx="15" ry="11" fill={LIME}/></g>
-      <g transform={format!("rotate({} 237 211)",-angle(0.5))}><path d="M237 211q36 24 74 9" fill="none" stroke-width="13"/><path d="M305 220l68 -79" stroke={PAPER} stroke-width="7"/><ellipse cx="308" cy="218" rx="15" ry="11" fill={LIME}/></g>
-      <path d="M15 254l98 -3 1 50 -97 4Z" fill={VIOLET}/><ellipse cx="65" cy="254" rx="51" ry="10" fill={PAPER}/>
-      <circle cx="217" cy="307" r="88" fill={RED}/><circle cx="217" cy="307" r="72" fill={PAPER}/>
-      <path d="M164 308h20l10 -21 18 42 17 -54 14 29h26" fill="none" stroke-width="8"/>
-    </g>)
-}
-
-fn bass_player(t: f32) -> Svgr<'static> {
-    let beat = t * 101. / 60.;
-    let pluck = (-6. * (beat * 2.).fract()).exp();
-    let fret = (beat.floor() as i32 % 4) as f32 * 8.;
-    svgr!(<g stroke={INK} stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
-      <g transform={format!("rotate({} 150 258)",2.6*(beat*TAU/2.).sin())}>
-        <path d="M112 238l-26 77m111-87 20 80" fill="none" stroke={PAPER} stroke-width="14"/>
-        <path d="M82 302q-24 -6 -37 18q-4 19 54 7l7 -18Z M207 299q25 -5 45 14q13 17 -41 17l-15 -13Z" fill={LIME}/>
-        <path d="M102 164q35 -36 84 -22l28 94 -116 11Z" fill={VIOLET}/>
-        <path d="M91 70q-1 -38 63 -43q65 -2 69 44l-1 48q-7 38 -70 41q-58 3 -60 -35Z" fill={LIME}/>
-        <path d="M86 89l139 -12 -3 37q-27 21 -51 -3l-9 -12 -9 18q-24 24 -57 7Z" fill={INK}/>
-        <path d="M105 95l29 -4m49 -5 24 -2" stroke={PAPER} stroke-width="4"/>
-        <path d="M126 140q18 5 35 -3" fill="none" stroke-width="4"/>
-        <path d="M133 174q24 -13 38 16q17 7 28 -12l21 20 -25 33q-11 38 -57 44q-53 5 -59 -29q-7 -20 11 -33q18 -10 18 -25q0 -13 25 -14Z" fill={RED}/>
-        <path d="M164 211l112 -106 16 15 -111 111Z" fill={PAPER}/><path d="M269 103l19 -31 35 14 -31 36Z" fill={RED}/>
-        <path d="M297 86l10 -10m-3 20 13 -9M130 239l150 -128" fill="none" stroke-width="4"/>
-        <path d={format!("M108 173q-30 38 {} {}",21.+pluck*8.,52.+pluck*7.)} fill="none" stroke-width="13"/>
-        <circle cx={129.+pluck*8.} cy={225.+pluck*7.} r="12" fill={LIME}/>
-        <path d={format!("M195 163q12 40 {} {}",33.+fret,9.-fret)} fill="none" stroke-width="13"/>
-        <ellipse cx={228.+fret} cy={172.-fret} rx="13" ry="10" fill={LIME}/>
+    svgr!(<g stroke={INK} stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M66 303l-15 45m125-45 18 45" stroke={PAPER} stroke-width="16"/>
+      <path d="M45 348h35m103 0h38" stroke={INK} stroke-width="15"/>
+      <path d="M78 151q42-27 79-2l34 152q-74 26-138-1Z" fill={coat}/>
+      <path d="M71 74q0-55 54-57 53-2 53 54v31q-4 47-53 47-51-1-54-47Z" fill={LIME}/>
+      <path d="M71 78q-17-52 29-69 45-18 77 17l11 35q-28-3-45-24-16 29-72 41Z" fill={INK}/>
+      <path d="M96 91q8 6 16-2m24-1q8 4 14-4m-36 32q12 7 28-4" fill="none" stroke-width="4"/>
+      <g transform={instrument}>
+        <path d="M102 240v55" stroke={PAPER} stroke-width="5"/>
+        <path d="M80 105q-32 0-35 29-2 17 13 27 9 10-13 30-29 32 0 60 17 18 55 18 44 0 62-22 22-29-7-55-20-18-11-29 15-15 9-33-8-28-40-26Z" fill="#e69a5b"/>
+        <path d="M91 15h18v151H91Z" fill={INK}/><path d="M82 12q-3-18 17-17 20 0 18 17l-5 20H90Z" fill="#e69a5b"/>
+        <path d="M85 183h34m-24 42h13l-6 28Z" fill={INK}/><path d="M97 29v194m7-194v194" stroke={PAPER} stroke-width="2"/>
+        <path d="M76 160q-15 0-13 17t-11 20m78-37q15 0 12 16t10 21" fill="none" stroke-width="4"/>
+        <g transform={format!("translate({} {})",bow*24.,bow*4.)}>
+          <path d="M11 159l172 27" stroke={PAPER} stroke-width="5"/><path d="M11 151q83 18 172 31" fill="none" stroke-width="4"/>
+          <circle cx="23" cy="158" r="13" fill={LIME}/>
+        </g>
       </g>
     </g>)
 }
@@ -294,17 +291,17 @@ pub fn verdict(t: f32) -> Svgr<'static> {
       <path d="M0 886q843 -175 1920 -25v219H0Z" fill={PAPER}/>
       <path d="M0 930q1018 -180 1920 -18v168H0Z" fill={RED}/>
       <g transform={format!("translate({} {}) scale({})",-15.+1110.*end_card,142.+246.*end_card,1.66-0.94*end_card)}>
-        {kit(t)}
+        {string_player(t, true)}
       </g>
       <g transform={format!("translate({} {}) scale({})",672.+684.*end_card,188.+452.*end_card,1.48-0.71*end_card)}>
         {note(t+2.)}
       </g>
       <g transform={format!("translate({} {}) scale({})",1324.+224.*end_card,245.+211.*end_card,1.71-0.79*end_card)}>
-        {bass_player(t)}
+        {string_player(t, false)}
       </g>
       <g opacity={1.-end_card} transform="translate(108 158) rotate(-4)">
         <path d="M-21 -94l1016 9 -26 105 -996 -14Z" fill={LIME}/>
-        {label(0,0,71,INK,"Case closed. Cue the band.")}
+        {label(0,0,71,INK,"Case closed. Play it again.")}
       </g>
       <g opacity={end_card} transform={format!("translate({} 0)",-35.*(1.-end_card))}>
         <path d="M0 0h1190l-98 1080H0Z" fill={VIOLET}/>
@@ -314,14 +311,14 @@ pub fn verdict(t: f32) -> Svgr<'static> {
         </g>
         <g transform="rotate(-4 520 520)">
           <path d="M76 321l940 -2 17 141 -965 7Z M60 473l998 -7 -12 145 -997 11Z" fill={INK}/>
-          {label(100,438,124,LIME,"Case closed.")}{label(91,591,124,PAPER,"Cue the band.")}
+          {label(100,438,124,LIME,"Case closed.")}{label(91,591,124,PAPER,"Play it again.")}
         </g>
         <g transform={format!("translate(86 {}) rotate(-3)",801.+65.*(1.-brand))} opacity={brand}>
           <path d="M0 -116h904l-32 142H-13Z" fill={RED}/>{label(22,0,126,INK,"Roomform")}
         </g>
         <g opacity={brand}>
           {label(83,944,31,INK,"Music by Kevin MacLeod  ·  CC BY 4.0")}
-          {label(83,989,30,INK,"Funkorama  /  Danse Macabre  /  Cipher")}
+          {label(83,989,30,INK,"Danse Macabre  /  Canon in D Major")}
         </g>
       </g>
     </g>)

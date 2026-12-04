@@ -42,12 +42,66 @@ fn phrase(ctx: &FFramesContext<'_, '_>) -> &'static Phrase {
         }
         let mut line = String::new();
         for (i, &height) in levels.iter().enumerate() {
-            let x = 190. + i as f32 * 968. / (levels.len() - 1) as f32;
-            let h = 2. + height * 81.;
-            let _ = write!(line, "M{x:.1} {:.1}v{:.1} ", 580. - h, 2. * h);
+            let x = 1160. + i as f32 * 550. / (levels.len() - 1) as f32;
+            let h = 1. + height * 19.;
+            let _ = write!(line, "M{x:.1} {:.1}v{:.1} ", 263. - h, 2. * h);
         }
         Phrase { line, levels }
     })
+}
+
+// The exact peaking and S=1 shelf transfer functions used by the soundtrack,
+// before its loudness-match gain. The axis is logarithmic from 225 Hz to 7.2 kHz.
+fn room_curve(sample_rate: f64) -> Vec<f64> {
+    use std::f64::consts::TAU;
+    let (center, db, q) = super::score::GUIDED_BELL;
+    let (shelf, shelf_db) = super::score::GUIDED_HIGH_SHELF;
+    let w = TAU * f64::from(center) / sample_rate;
+    let amp = 10_f64.powf(f64::from(db) / 40.);
+    let alpha = w.sin() / (2. * f64::from(q));
+    let bell = (
+        [1. + alpha * amp, -2. * w.cos(), 1. - alpha * amp],
+        [1. + alpha / amp, -2. * w.cos(), 1. - alpha / amp],
+    );
+    let w = TAU * f64::from(shelf) / sample_rate;
+    let a = 10_f64.powf(f64::from(shelf_db) / 40.);
+    let c = w.cos();
+    let k = a.sqrt() * w.sin() * std::f64::consts::SQRT_2;
+    let shelf = (
+        [
+            a * ((a + 1.) + (a - 1.) * c + k),
+            -2. * a * ((a - 1.) + (a + 1.) * c),
+            a * ((a + 1.) + (a - 1.) * c - k),
+        ],
+        [
+            (a + 1.) - (a - 1.) * c + k,
+            2. * ((a - 1.) - (a + 1.) * c),
+            (a + 1.) - (a - 1.) * c - k,
+        ],
+    );
+    let mut levels = Vec::with_capacity(301);
+    for i in 0..=300 {
+        let u = i as f64 / 300.;
+        let theta = TAU * 225. * 2_f64.powf(5. * u) / sample_rate;
+        let power = |[a, b, c]: [f64; 3]| {
+            let re = a + b * theta.cos() + c * (2. * theta).cos();
+            let im = b * theta.sin() + c * (2. * theta).sin();
+            re * re + im * im
+        };
+        let db = 10. * (power(bell.0) / power(bell.1) * power(shelf.0) / power(shelf.1)).log10();
+        levels.push(db);
+    }
+    levels
+}
+
+fn trace(levels: &[f64], gain: f64) -> String {
+    let mut path = String::new();
+    for (i, &db) in levels.iter().enumerate() {
+        let x = 290. + 1375. * i as f64 / (levels.len() - 1) as f64;
+        let y = 610. - 11. * gain * db;
+        let _ = write!(path, "{} {x:.2} {y:.2} ", if i == 0 { "M" } else { "L" });
+    }
+    path
 }
 
 pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
@@ -62,32 +116,40 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
     };
     let level = phrase.levels[((elapsed * 30.) as usize).min(phrase.levels.len() - 1)];
     let progress = (elapsed / PASS_SECONDS as f32).clamp(0., 1.);
-    let cursor = 190. + 968. * progress;
-    let slide = ((t - switch + 0.12) / 0.28).clamp(0., 1.);
-    let glide = slide * slide * (3. - 2. * slide);
-    let angle = -36. + 72. * glide;
-    let ticks=(0..=16).map(|i|{
-        let x=190.+968.*i as f32/16.;
-        let big=i%4==0;
-        svgr!(<path d={format!("M{x:.1} 712v{}",if big{15}else{6})} stroke={SAGE} stroke-width="2"/>)
-    }).collect::<Vec<_>>();
-    let dial_ticks=(0..=12).map(|i|{
-        let a=-48.+i as f32*8.;
-        svgr!(<g transform={format!("rotate({a} 1502 594)")}><path d={if i%3==0{"M1502 428v14"}else{"M1502 432v8"}} stroke={INK} stroke-width={if i%3==0{5}else{2}}/></g>)
-    }).collect::<Vec<_>>();
-    let range_marks=(0..5).map(|i|svgr!(<path d={format!("M{} 495v170",190+i*242)} stroke="#31433B" stroke-width="2"/>)).collect::<Vec<_>>();
-    let grille = (0..14)
-        .map(|i| svgr!(<rect x={1413+i*21} y="222" width="8" height="31" rx="4" fill="#777B6A"/>))
-        .collect::<Vec<_>>();
+    let cursor = 1160. + 550. * progress;
+    static CURVE: OnceLock<Vec<f64>> = OnceLock::new();
+    let curve = CURVE.get_or_init(|| {
+        room_curve(
+            ctx.get_audio(TRACK)
+                .map(|a| a.sample_rate() as f64)
+                .filter(|r| *r > 0.)
+                .unwrap_or(44100.),
+        )
+    });
+    static ORIGINAL: OnceLock<String> = OnceLock::new();
+    let original = ORIGINAL.get_or_init(|| trace(curve, 1.));
+    let glide = f64::from(((t - switch) / 0.42).clamp(0., 1.));
+    let mix = glide * glide * (3. - 2. * glide);
+    let active = if mix == 0. {
+        original.clone()
+    } else if mix == 1. {
+        "M290 610H1665".to_owned()
+    } else {
+        trace(curve, 1. - mix)
+    };
+    let grid=(0..=5).map(|i|svgr!(<path d={format!("M{} 433V738",290.+275.*i as f32)} stroke="#35463C" stroke-width="2"/>)).collect::<Vec<_>>();
     let (status, cue) = if pickup {
         (
             "Listen for the violin",
             "You’ll hear the same passage twice.",
         )
     } else if correction {
-        ("B   Corrected", "Hear how the next notes separate.")
+        (
+            "B   Corrected",
+            "Hear the bright edge return to the strings.",
+        )
     } else {
-        ("A   Original", "Listen for the nasal ring on the violin.")
+        ("A   Original", "Hear the nasal ring and muffled highs.")
     };
     let light = if correction { PHOSPHOR } else { AMBER };
     let screws=[(119,221),(1801,221),(119,829),(1801,829)].map(|(x,y)|svgr!(<g transform={format!("translate({x} {y})")}><circle r="9" fill="#939183"/><path d="M-5 3l10 -6" stroke={INK} stroke-width="2"/></g>));
@@ -98,34 +160,23 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
       {text(1488,72,37,SAGE,"SIMULATED ROOM")}
       <rect x="83" y="185" width="1756" height="687" rx="25" fill="#151B18"/>
       <rect x="83" y="177" width="1756" height="677" rx="25" fill={ENAMEL}/>
-      <path d="M109 181h1705" stroke="#FFFAE7" stroke-width="4"/>{Vec::from(screws)}{grille}
-      {text(153,257,50,INK,"Danse Macabre")}
-      {text(154,304,31,"#575E53","Violins   /   16-second passage")}
-      <rect x="148" y="354" width="1057" height="433" rx="14" fill="#AEB09E"/>
-      <rect x="151" y="359" width="1051" height="427" rx="11" fill={GLASS}/>
-      {text(190,455,if pickup{70}else{91},WHITE,status)}
-      {range_marks}<path d="M190 580H1158" stroke="#617768" stroke-width="2"/>
-      <path d={phrase.line.as_str()} fill="none" stroke="#829686" stroke-width="1.5"/>
-      <g opacity={if pickup{0.}else{1.}}><path d={format!("M{cursor} 484v202")} stroke={light} stroke-width="4"/>
-      <circle cx={cursor} cy={580.} r={5.+level*3.} fill={light}/></g>
-      <path d="M190 712H1158" stroke={SAGE} stroke-width="2"/>{ticks}
-      {text(190,759,26,SAGE,"0:00")}{text(1103,759,26,SAGE,"0:16")}
-      <path d="M1262 348v437" stroke="#AAA998" stroke-width="2"/>
-      {text(1362,371,36,INK,"ROOM CORRECTION")}
-      {dial_ticks}
-      <g transform="translate(1502 597)">
-        <circle cy="10" r="127" fill="#929282"/><circle r="128" fill={INK}/>
-        <circle cy="-3" r="116" fill="#4B554C"/><circle cy="-3" r="99" fill="#38443B"/>
-      </g>
-      <g transform={format!("rotate({angle} 1502 594)")}>
-        <path d="M1489 487q13 -9 26 0l11 132q-25 23 -48 1Z" fill="#232E28"/>
-        <path d="M1493 485q10 -4 18 0l7 127q-14 14 -33 0Z" fill="#728274"/>
-        <path d="M1502 492v35" stroke={WHITE} stroke-width="8" stroke-linecap="round"/>
-      </g>
-      <circle cx="1307" cy="748" r="8" fill={if correction{"#777B6A"}else{"#B35E1D"}}/>
-      {text(1327,758,33,INK,"A   Original")}
-      <circle cx="1529" cy="748" r="8" fill={if correction{"#44723B"}else{"#777B6A"}}/>
-      {text(1548,758,33,INK,"B   Corrected")}
+      <path d="M109 181h1705" stroke="#FFFAE7" stroke-width="4"/>{Vec::from(screws)}
+      {text(153,286,if pickup{79}else{90},INK,status)}
+      {text(156,330,32,"#575E53","Danse Macabre    /    Violin passage")}
+      {text(1160,222,31,INK,"SAME 16 SECONDS")}
+      <rect x="1144" y="235" width="584" height="59" rx="8" fill={GLASS}/>
+      <path d={phrase.line.as_str()} fill="none" stroke="#90A494" stroke-width="1"/>
+      <g opacity={if pickup{0.}else{1.}}><path d={format!("M{cursor} 239v50")} stroke={light} stroke-width="4"/>
+      <circle cx={cursor} cy="263" r={3.+level*2.} fill={light}/></g>
+      <rect x="148" y="361" width="1625" height="449" rx="11" fill={GLASS}/>
+      {grid}
+      <path d="M290 445H1665M290 720H1665" stroke="#35463C" stroke-width="2"/>
+      {text(153,459,40,WHITE,"+15 dB")}{text(192,623,40,WHITE,"0 dB")}{text(153,733,40,WHITE,"−10 dB")}
+      <path d={original.as_str()} fill="none" stroke={AMBER} stroke-width="5" stroke-dasharray="14 12"/>
+      <path d="M290 610H1665" fill="none" stroke={PHOSPHOR} stroke-width="5" stroke-dasharray="14 12"/>
+      <path d={active} fill="none" stroke={light} stroke-width="11" stroke-linejoin="round"/>
+      {text(885,460,48,AMBER,"Original")}{text(1215,589,48,PHOSPHOR,"Corrected")}
+      {text(287,784,44,WHITE,"225 Hz")}{text(765,784,46,WHITE,"900 Hz")}{text(1520,784,44,WHITE,"7.2 kHz")}
       {text(95,984,68,WHITE,cue)}
     </g>)
 }
