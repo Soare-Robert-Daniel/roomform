@@ -148,7 +148,7 @@ const GraphicEq = (props: {
   return (
     <div class="geqBay" classList={{ engaged: live() }}>
       <div class="geqHead">
-        <span class="engraved" id="geq-title">Graphic EQ · slider positions</span>
+        <span class="engraved" id="geq-title">Slider positions · dB</span>
         <span class="geqStatus">
           <Show when={trimmed()}>
             <button class="geqReset" onClick={props.onReset}>Back to marks</button>
@@ -1716,7 +1716,7 @@ function App() {
                   </div>
                 </div>
                 <div class="setup">
-                  <h3 class="setupTitle">Graphic EQ · stereo, car or phone</h3>
+                  <h3 class="setupTitle">Graphic EQ <small>Stereo, car or phone</small></h3>
                     <GraphicEq
                       trims={trims()}
                       rec={recFaders()}
@@ -1726,7 +1726,7 @@ function App() {
                     />
                 </div>
                 <div class="setup">
-                  <h3 class="setupTitle">Parametric EQ · app or plugin</h3>
+                  <h3 class="setupTitle">Parametric EQ <small>App or plugin</small></h3>
                   <p class="hint">Enter the frequency, gain and Q for each filter in your player. The Roomform JSON file contains your measurement and correction settings.</p>
                 <Show when={bands().length}>
                   <CutCurve bands={bands()} trims={trimBands()} activeBand={activeBand()} onBandHover={setActiveBand} />
