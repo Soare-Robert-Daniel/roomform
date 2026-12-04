@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { algorithms, bandResponse, defaults, demo, demoDetail, fineFs, optimize, targetAt, targetLevels, toDisplay } from "../src/profile.ts";
+import { calibrateRoom, algorithms, bandResponse, defaults, demo, demoDetail, fineFs, optimize, targetAt, targetLevels, toDisplay } from "../src/profile.ts";
 // Score on the fine grid, 40-500 Hz: RMS error and the tallest remaining peak.
 const score = (bands: any[], s = defaults) => {
   const r = demoDetail.map((d, i) => d + bands.reduce((a, b) => a + bandResponse(fineFs[i], b), 0) - targetAt(s.target, fineFs[i]))
@@ -66,3 +66,19 @@ import { fitGraphic } from "../src/profile.ts";
   assert(Math.min(g[0], g[1]) <= -2, "graphic EQ should carry the bass modes");
   assert(g.slice(4).every((v) => Math.abs(v) <= 0.5), "graphic EQ should stay flat above the correction range");
 }
+
+// A model prediction only shortlists filters. Measured results and the repeat decide.
+async function simulateCalibration(errors: number[]) {
+  let index = 0;
+  const result = await calibrateRoom(defaults, async () => {
+    const error = errors[index++];
+    assert.notEqual(error, undefined, "unexpected extra sweep");
+    return { levels: index === 1 ? demo : demo.map(() => error), detail: null, correlation: 1, decaySeconds: null };
+  });
+  assert.equal(index, errors.length);
+  return result;
+}
+const confirmed = await simulateCalibration([0, 2, 0.8, 1.5, 0.9]);
+assert.equal(confirmed.winner?.name, confirmed.trials[2].name);
+assert.equal((await simulateCalibration([0, 2, 0.8, 1.5, 20])).winner, null);
+assert.equal((await simulateCalibration([0, 20, 20, 20])).winner, null);

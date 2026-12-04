@@ -440,3 +440,51 @@ export function fitGraphic(bands: readonly Band[], hzs: readonly number[], q: nu
     });
   return gains.map((g) => Math.round(g * 2) / 2 || 0);
 }
+
+type SweepResult = { levels: number[]; detail: number[] | null; correlation: number | null; decaySeconds: number | null };
+type Trial = { name: string; score: number };
+/** Compare relative response on the same log-frequency grid and within the user's correction range. */
+export async function calibrateRoom(
+  settings: Settings,
+  measure: (bands: Band[], label: string) => Promise<SweepResult>,
+) {
+  const baseline = await measure([], "Measuring original sound");
+  const target = targetLevels(settings.target);
+  const frequencies = baseline.detail ? fineFs : baseline.levels.map((_, i) => freq(i));
+  const goal = frequencies.map(hz => targetAt(settings.target, hz));
+  const count = frequencies.filter(hz => hz <= settings.maxHz).length;
+  function score(values: number[]) {
+    if (!count || values.length !== frequencies.length || values.some(v => !Number.isFinite(v)))
+      throw new Error("The sweep returned an incomplete response. Try again.");
+    return Math.sqrt(values.slice(0, count).reduce((sum, db, i) => sum + (db - goal[i]) ** 2, 0) / count);
+  }
+  const original = baseline.detail ?? baseline.levels;
+  const originalScore = score(original);
+  const candidates = algorithms.map(style => {
+    const bands = optimize(baseline.levels, target, { ...settings, algorithm: style.id }, baseline.detail);
+    const estimate = original.map((v, i) => bands.reduce((db, b) => db + bandResponse(frequencies[i], b), v));
+    return { style, bands, estimate: score(estimate) };
+  }).sort((a, b) => a.estimate - b.estimate);
+  const tested = new Set<string>();
+  const trials: Trial[] = [{ name: "Original", score: originalScore }];
+  let best: typeof candidates[number] | undefined;
+  let bestScore = originalScore;
+  for (const candidate of candidates) {
+    const key = JSON.stringify(candidate.bands);
+    if (!candidate.bands.length || tested.has(key)) continue;
+    tested.add(key);
+    const trial = await measure(candidate.bands, "Testing " + candidate.style.name);
+    const error = score(trial.detail ?? trial.levels);
+    trials.push({ name: candidate.style.name, score: error });
+    if (error < bestScore) { best = candidate; bestScore = error; }
+    if (tested.size === 3) break;
+  }
+  if (best) {
+    const check = await measure(best.bands, "Confirming " + best.style.name);
+    const repeatScore = score(check.detail ?? check.levels);
+    trials.push({ name: best.style.name + " (repeat)", score: repeatScore });
+    if (repeatScore < originalScore)
+      return { baseline, winner: best.style, check, trials };
+  }
+  return { baseline, winner: null, check: null, trials };
+}
