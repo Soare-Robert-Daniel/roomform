@@ -98,10 +98,9 @@ function targetSparkPath(id: TargetId) {
   if (d) return d;
   const vals = targetLevels(id);
   d = vals
-    .filter((_, i) => i % 4 === 0)
     .map((v, idx, arr) => {
-      const px = (idx / (arr.length - 1)) * 32 + 1;
-      const py = 7.5 - Math.max(-6, Math.min(6, v)) * 0.85;
+      const px = (idx / (arr.length - 1)) * 90 + 3;
+      const py = 20 - v * 2.8;
       return (idx ? "L" : "M") + px.toFixed(1) + " " + py.toFixed(1);
     })
     .join(" ");
@@ -290,8 +289,8 @@ const vuGeom = (() => {
   };
 })();
 const TargetSpark = (props: { id: TargetId }) => (
-  <svg class="targetSpark" viewBox="0 0 34 15" width="34" height="15" aria-hidden="true">
-    <line x1="1" x2="33" y1="7.5" y2="7.5" class="sparkZero" />
+  <svg class="targetSpark" viewBox="0 0 96 34" width="96" height="34" aria-hidden="true">
+    <path d="M3 20H93 M25 3V31 M70 3V31" class="sparkZero" />
     <path d={targetSparkPath(props.id)} class="sparkLine" />
   </svg>
 );

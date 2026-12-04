@@ -3287,6 +3287,52 @@ main h1, main.wide h1 {
   --cap: color-mix(in srgb, var(--panel) 72%, var(--panel-inset));
   --cap-rim: var(--line);
 }
+/* Preset caps sink into the bank when latched. The target window and
+   filter readout carry the same amber legend as the transport. */
+.tuningDeck .tuneKey {
+  background: linear-gradient(172deg, color-mix(in srgb, var(--cap), white 9%), var(--cap) 65%);
+  box-shadow: inset 0 1px 0 var(--cap-light), inset 0 -2px 0 var(--cap-rim),
+    0 1px 2px rgb(0 0 0 / .18);
+  padding-bottom: 8px;
+}
+.tuningDeck .targetSpark {
+  width: min(96px, 64%);
+  height: auto;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: #222828;
+  color: #dce8df;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / .5);
+}
+.tuningDeck .tuneMeta { font-family: var(--mono); font-size: 11px; }
+.bench .tuneKey:has(:checked) {
+  background: linear-gradient(#212627, #303636);
+  color: #f7f5ef;
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .48), inset 0 -1px 0 rgb(255 255 255 / .12);
+}
+.tuneKey:has(:checked) :is(.targetSpark, .tuneMeta) { color: #ffc095; }
+.tuneKey:has(:checked) .targetSpark { background: #151a1b; }
+:root[data-theme="dark"] .bench .tuneKey:has(:checked) {
+  background: linear-gradient(#d7d9d3, #ebede7);
+  color: #202526;
+}
+:root[data-theme="dark"] .tuneKey:has(:checked) .tuneMeta { color: #70401f; }
+.styleKeys .tuneKey {
+  border-bottom-width: 3px;
+  border-bottom-color: var(--cap-rim);
+}
+.tuningDeck .styleKeys .tuneKey:is(:has(:checked), :active:not(:has(:disabled))) {
+  transform: translateY(2px);
+  border: 1px solid var(--cap-skirt);
+  padding-top: 8px;
+  padding-bottom: 6px;
+  box-shadow: inset 0 3px 4px rgb(0 0 0 / .46), inset 1px 0 2px rgb(0 0 0 / .18),
+    0 1px 0 var(--cap-light);
+}
+.tuningDeck .tuneKey:has(:disabled) { cursor: default; opacity: .65; }
+@media (forced-colors: active) {
+  .tuningDeck .tuneKey:has(:checked) { border: 2px solid Highlight; }
+}
 .tuneKeyTop { align-items: flex-start; }
 .tuneKeyTop svg { align-self: center; }
 .tuneKeyTop kbd { align-self: flex-start; }
