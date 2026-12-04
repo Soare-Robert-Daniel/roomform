@@ -1,5 +1,5 @@
 import { Data, Effect } from "effect";
-import { makeProbe, type Probe } from "./probe";
+import { makeProbe, probeSeconds, type Probe } from "./probe";
 import { freq, type Band } from "./profile";
 
 class AudioFailure extends Data.TaggedError("AudioFailure")<{
@@ -72,6 +72,7 @@ export function capture(
   status: (text: string) => void,
   method: Probe,
   bands: Band[] = [],
+  onTrace?: (seconds: number, rmsDb: number) => void,
 ) {
   return Effect.runPromise(
     Effect.scoped(
@@ -92,6 +93,7 @@ export function capture(
             new Promise<Float32Array>((resolve, reject) => {
               const chunks: Float32Array[] = [];
               let count = 0;
+              let probeStart = 0;
               const required = Math.ceil(rate * (measure ? 6.7 : 1.2));
               const timer = window.setTimeout(
                 () =>
@@ -106,7 +108,8 @@ export function capture(
               signal.addEventListener("abort", stop, { once: true });
               capture.port.onmessage = ({
                 data,
-              }: MessageEvent<Float32Array>) => {
+              }: MessageEvent<{ samples: Float32Array; endTime: number }>) => {
+                const samples = data.samples;
                 if (signal.aborted) return;
                 if (count === 0) {
                   status(
@@ -120,14 +123,20 @@ export function capture(
                     const source = ctx.createBufferSource();
                     source.buffer = buffer;
                     connectFilters(ctx, source, ctx.destination, bands, true);
-                    source.start(ctx.currentTime + 0.5);
+                    probeStart = ctx.currentTime + 0.5;
+                    source.start(probeStart);
                   }
                 }
                 let peak = 0;
-                for (const x of data) peak = Math.max(peak, Math.abs(x));
+                for (const x of samples) peak = Math.max(peak, Math.abs(x));
+                const elapsed = data.endTime - samples.length / (2 * rate) - probeStart;
+                if (onTrace && elapsed >= 0 && elapsed <= probeSeconds) {
+                  const energy = samples.reduce((sum, x) => sum + x * x, 0) / samples.length;
+                  onTrace(elapsed, 10 * Math.log10(Math.max(energy, 1e-10)));
+                }
                 level(20 * Math.log10(Math.max(peak, 1e-5)));
-                chunks.push(data);
-                count += data.length;
+                chunks.push(samples);
+                count += samples.length;
                 if (count >= required) {
                   stop();
                   signal.removeEventListener("abort", stop);

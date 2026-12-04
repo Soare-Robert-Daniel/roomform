@@ -11,7 +11,7 @@ class Capture extends AudioWorkletProcessor {
       for (const sample of channel) {
         this.chunk[this.used++] = sample;
         if (this.used === this.chunk.length) {
-          this.port.postMessage(this.chunk, [this.chunk.buffer]);
+          this.port.postMessage({ samples: this.chunk, endTime: (currentFrame + channel.length) / sampleRate }, [this.chunk.buffer]);
           this.chunk = new Float32Array(2048);
           this.used = 0;
         }

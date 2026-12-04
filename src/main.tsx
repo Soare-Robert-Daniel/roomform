@@ -39,6 +39,7 @@ import {
   toDisplay,
   freq,
   optimize,
+  calibrateRoom,
   Profile,
   defaults,
   targets,
@@ -53,7 +54,7 @@ import {
 import { Curve, CutCurve } from "./Visual";
 import "./style.css";
 
-import { probes, type Probe } from "./probe";
+import { probes, probeSeconds, sweepStartHz, sweepEndHz, type Probe } from "./probe";
 import { tracks, listeningPicks } from "./tracks";
 import { registerStudioTools } from "./webmcp";
 const formatLimitHz = (hz: number) => hz >= 1000 ? hz / 1000 + " kHz" : hz + " Hz";
@@ -490,6 +491,7 @@ function App() {
   const [selectedSlot, setSelectedSlot] = createSignal<number | null>(null);
   const [slotNotice, setSlotNotice] = createSignal("");
   function resetComparison() {
+    setCalibrationReport("");
     fittedStyles = new WeakMap();
     setFollowup(undefined);
     setSlots([null, null]);
@@ -746,6 +748,7 @@ function App() {
     window.addEventListener("pagehide", stop);
   });
   function stop() {
+    if (task() === "calibration") setCalibrationReport("Calibration stopped. Your previous settings are still active.");
     controller?.abort();
     controller = undefined;
     setBusy("");
@@ -875,11 +878,125 @@ function App() {
       navigate(2);
     }
   }
+  function acceptBaseline(result: Omit<Awaited<ReturnType<typeof capture>>, "device">, probe: Probe) {
+    setBaselineMethod(probe);
+    setDemo(false);
+    resetComparison();
+    setLevels(result.levels);
+    setDetail(result.detail);
+    setCorrelation(result.correlation);
+    setDecay(result.decaySeconds);
+    setReused(false);
+    if (result.correlation !== null) {
+      const entry = {
+        levels: result.levels,
+        detail: result.detail,
+        correlation: result.correlation,
+        decaySeconds: result.decaySeconds,
+        method: probe,
+        date: new Date().toLocaleString(),
+      };
+      setSaved(entry);
+      try {
+        localStorage.setItem(savedKey, JSON.stringify(entry));
+      } catch {}
+    }
+  }
+  const [calibrationReport, setCalibrationReport] = createSignal("");
+  const [calibrationStage, setCalibrationStage] = createSignal("");
+  const CalibrationPanel = () => (
+    <details class="calibrationPanel" open={!!calibrationReport()}>
+      <summary>Auto calibration</summary>
+      <p class="hint">Set a low volume and keep the microphone at your listening seat. Up to five logarithmic sweeps compare Original with correction styles for {targetName()}. Keep the speaker volume steady. Completion saves a fresh baseline, clears session setups and trims, and applies the verified result.</p>
+      <Show when={task() !== "calibration"} fallback={
+        <div class="calibrationActions"><button class="secondary" onClick={stop}>Stop</button>
+          <span role="status">{calibrationStage()} · {busy()}</span></div>
+      }>
+        <button class="secondary" disabled={!!busy()} onClick={autoCalibrate}><Radio size={15} /> Auto calibrate</button>
+      </Show>
+      <Show when={errorAt() === "calibration" && error()}><p role="alert" class="inlineError">{error()}</p></Show>
+      <Show when={calibrationReport()}><p class="hint" role="status">{calibrationReport()}</p></Show>
+    </details>
+  );
+  async function autoCalibrate() {
+    if (busy()) return;
+    stop();
+    const active = new AbortController();
+    controller = active;
+    const config = { ...settings() };
+    const mic = device(), speakers = output();
+    setCalibrationReport("");
+    setError("");
+    setErrorAt("");
+    setMethod("sweep");
+    setTask("calibration");
+    setBusy("Opening microphone…");
+    try {
+      const result = await calibrateRoom(config, async (bands, stage) => {
+        active.signal.throwIfAborted();
+        setCalibrationStage(stage);
+        setTrace([]);
+        setBusy("Opening microphone…");
+        const recording = await capture(mic, true, speakers, active.signal, setLevel, setBusy, "sweep", bands, recordTrace);
+        active.signal.throwIfAborted();
+        return recording;
+      });
+      active.signal.throwIfAborted();
+      batch(() => {
+        acceptBaseline(result.baseline, "sweep");
+        setTrims(eqBands.map(() => 0));
+        setSettings({ ...config, algorithm: result.winner?.id ?? config.algorithm });
+        if (step() !== 2) {
+          setTask("");
+          unlock(2);
+          navigate(2);
+        }
+        setApplied(!!result.winner);
+        if (result.check) setFollowup({ key: checkKey(), levels: result.check.levels });
+        const outcome = result.winner ? result.winner.name + " applied." : "Original selected. No correction showed a repeatable improvement.";
+        setCalibrationReport(outcome + " Measured error for " + nameOfTarget(config.target) + " (40 Hz–" + formatLimitHz(config.maxHz) + "): " +
+          result.trials.map(t => t.name + " " + t.score.toFixed(2) + " dB").join(" · "));
+      });
+    } catch (error) {
+      if (!active.signal.aborted) {
+        setErrorAt("calibration");
+        setError(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (controller === active) {
+        controller = undefined;
+        setBusy("");
+        setTask("");
+        setLevel(-100);
+      }
+    }
+  }
+  const [trace, setTrace] = createSignal<{ seconds: number; db: number }[]>([]);
+  function recordTrace(seconds: number, db: number) {
+    setTrace(points => [...points, { seconds, db }]);
+  }
+  function LiveCaptureChart() {
+    const sweep = () => method() === "sweep";
+    const ticks = () => sweep() ? [sweepStartHz, 100, 1000, sweepEndHz] : [0, 1, 2, 3, probeSeconds];
+    const x = (n: number) => sweep() ? Math.log(n / sweepStartHz) / Math.log(sweepEndHz / sweepStartHz) : n / probeSeconds;
+    const points = () => trace().map(p => (p.seconds / probeSeconds * 1000).toFixed(1) + "," + Math.max(0, Math.min(72, -p.db)).toFixed(1)).join(" ");
+    return <figure class="captureChart" aria-label="Live microphone input level across the test sound">
+      <figcaption><strong>Live input trace</strong><span>{task() === "calibration" ? calibrationStage() : task() === "sweep" ? busy() : trace().length ? "Last capture" : "Ready for measurement"}</span></figcaption>
+      <div class="captureGrid"><div class="captureScale"><span>0</span><span>−36</span><span>−72 dBFS</span></div>
+        <svg viewBox="0 0 1000 72" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0H1000 M0 36H1000 M0 72H1000" class="captureLines" />
+          <polyline points={points()} />
+        </svg>
+        <div class="captureTicks"><For each={ticks()}>{v => <span style={{ left: (100 * x(v)) + "%" }}>{sweep() ? formatLimitHz(v) : v + " s"}</span>}</For></div>
+      </div>
+    </figure>;
+  }
   async function run(kind: "mic" | "tone" | "sweep" | "verify") {
     stop();
     setError("");
     setErrorAt("");
     setTask(kind);
+    if (kind === "sweep") setTrace([]);
     const key = checkKey();
     const active = new AbortController();
     controller = active;
@@ -907,6 +1024,7 @@ function App() {
           setBusy,
           kind === "verify" ? baselineMethod() : method(),
           kind === "verify" ? filters() : [],
+          kind === "sweep" ? recordTrace : undefined,
         );
         if (active.signal.aborted) return;
         if (kind === "mic") {
@@ -915,28 +1033,7 @@ function App() {
         } else if (kind === "verify") {
           setFollowup({ key, levels: result.levels });
         } else {
-          setBaselineMethod(method());
-          setDemo(false);
-          resetComparison();
-          setLevels(result.levels);
-          setDetail(result.detail);
-          setCorrelation(result.correlation);
-          setDecay(result.decaySeconds);
-          setReused(false);
-          if (result.correlation !== null) {
-            const entry = {
-              levels: result.levels,
-              detail: result.detail,
-              correlation: result.correlation,
-              decaySeconds: result.decaySeconds,
-              method: method(),
-              date: new Date().toLocaleString(),
-            };
-            setSaved(entry);
-            try {
-              localStorage.setItem(savedKey, JSON.stringify(entry));
-            } catch {}
-          }
+          acceptBaseline(result, method());
           next();
         }
       }
@@ -1231,7 +1328,7 @@ function App() {
             </For>
           </nav>
           <div class="tools">
-            <button class="demo" classList={{ on: isDemo() }} onClick={mode}>
+            <button class="demo" disabled={!!busy()} classList={{ on: isDemo() }} onClick={mode}>
               <FlaskConical size={16} />
               {isDemo() ? "Exit demo" : "Hear an example"}
             </button>
@@ -1373,7 +1470,7 @@ function App() {
             <For each={Object.entries(probes) as [Probe, (typeof probes)[Probe]][]}>
               {([id, probe]) => (
                 <label class="probe">
-                  <input type="radio" name="test-sound" value={id} checked={method() === id} onChange={() => setMethod(id)} />
+                  <input type="radio" name="test-sound" value={id} checked={method() === id} onChange={() => { setMethod(id); setTrace([]); }} />
                   <span class="probeHead">
                     <strong>{probe.name}</strong>
                     <ProbeGlyph kind={id} />
@@ -1391,6 +1488,8 @@ function App() {
             <p class="inlineError" role="alert">{error()}</p>
           </Show>
           <Meter />
+          <LiveCaptureChart />
+          <CalibrationPanel />
         </Show>
         <Show when={step() < 2}>
           <StepActions />
@@ -1401,7 +1500,7 @@ function App() {
               <div class="sessionTitle">
                 <h1 tabindex="-1">{titles[2]}</h1>
                 <Show when={!isDemo()}>
-                  <button class="tertiary small" onClick={measureRoom} title="Return to Measure. Your current result stays until a new measurement finishes.">
+                  <button class="tertiary small" disabled={!!busy()} onClick={measureRoom} title="Return to Measure. Your current result stays until a new measurement finishes.">
                     <Radio size={15} /> Measure again
                   </button>
                 </Show>
@@ -1424,7 +1523,7 @@ function App() {
             </div>
           </div>
           <div class="bench">
-            <div class="playbackDock" ref={sizePlaybackDock}>
+            <div class="playbackDock" inert={task() === "calibration"} ref={sizePlaybackDock}>
             <section class="player" aria-label="Audio player">
               <button
                 id="audition-play"
@@ -1658,6 +1757,7 @@ function App() {
                 </fieldset>
                 <p class="hint">Band limit and boost apply to Auto match. Auto match and Closest match choose their own filter widths.</p>
               </details>
+              <CalibrationPanel />
             </section>
             <section id="room-response" class="scope" tabindex="-1" aria-label="Room response">
                 <Curve
@@ -1689,7 +1789,7 @@ function App() {
                   </small>
                 </p>
               </section>
-              <section class="eq" aria-labelledby="eq-title">
+              <section class="eq" inert={task() === "calibration"} aria-labelledby="eq-title">
                 <div class="eqHead">
                   <div>
                     <h2 id="eq-title">
@@ -1794,7 +1894,7 @@ function App() {
               </section>
           </div>
           <Show when={isDemo()}>
-            <div class="remeasure end">
+            <div class="remeasure end" inert={!!busy()}>
               <p class="remeasureDesc">
                 This was an example room. To correct yours, start at Setup to check your mic and speakers.
               </p>
