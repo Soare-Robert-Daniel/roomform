@@ -179,8 +179,8 @@ pub fn room(t: f32) -> Svgr<'static> {
     let draw_direct = 1. - ease(t, 0.6, 1.64);
     let draw_reflected = 1. - ease(t, 0.7, 2.1);
     let frameswing = motion * (8. * (t * 15.).sin() + impact * 4.);
-    let band_width = 119. * (1. - settled);
-    let shelf_width = 80. * (1. - settled);
+    let band_width = 38. * (1. - settled);
+    let shelf_width = 100. * (1. - settled);
     let pulse = (t * 3.1).fract();
     let halo = (0..3).map(|i|{
         let u=(pulse+i as f32/3.).fract();
@@ -242,7 +242,7 @@ pub fn room(t: f32) -> Svgr<'static> {
       {halo}<circle cx="1477" cy="639" r="10" fill={RED} stroke={INK} stroke-width="4"/>
       <g transform="translate(700 720) rotate(-3)"><rect width="275" height="53" fill={INK}/>{label(14,39,33,PAPER,"DIRECT SOUND")}</g>
       <g transform="translate(1051 374) rotate(5)"><rect width="233" height="51" fill={PAPER}/>{label(13,38,33,INK,"REFLECTION")}</g>
-      {label(100,1036,59,INK,if !corrected{"Do the plucked notes sound muffled?"}else if t<5.35{"Can you hear the bright edge of each pluck now?"}else{"Next, measure the sound at your own seat."})}
+      {label(100,1036,59,INK,if !corrected{"Do the plucked notes sound muffled?"}else if t<5.35{"Can you hear each note above the beat now?"}else{"Next, measure the sound at your own seat."})}
       <g opacity={1.-ease(t,0.19,0.30)}>{single(t+6.,960.-550.*cone,540.+175.*cone,1205.-1151.*cone)}</g>
     </g>)
 }

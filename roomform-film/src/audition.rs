@@ -149,7 +149,7 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
             "Count along when 1, 2 and 3 light up.",
         )
     } else if correction {
-        ("B   Corrected", "Hear the bright attack on each note.")
+        ("B   Corrected", "Can you pick out each note over the bass?")
     } else {
         (
             "A   Original",
@@ -175,11 +175,11 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
       <path d="M178 728h50" stroke={AMBER} stroke-width="7"/>{text(247,739,36,AMBER,"Original")}
       <path d="M178 776h50" stroke={PHOSPHOR} stroke-width="7"/>{text(247,787,36,PHOSPHOR,"Corrected")}
       <path d="M605 742H1635" stroke="#51655B" stroke-width="3"/>
-      <path d="M1017 645v145" stroke="#5C7567" stroke-width="3" stroke-dasharray="6 8"/>
+      <path d="M811 645v145" stroke="#5C7567" stroke-width="3" stroke-dasharray="6 8"/>
       <path d={original.as_str()} fill="none" stroke={AMBER} stroke-width="4" stroke-dasharray="12 10"/>
       <path d="M605 742H1635" fill="none" stroke={PHOSPHOR} stroke-width="4" stroke-dasharray="12 10"/>
       <path d={active} fill="none" stroke={light} stroke-width="8" stroke-linejoin="round"/>
-      {text(1033,805,32,SAGE,"900 Hz")}
+      {text(825,805,32,SAGE,"450 Hz")}
       {text(95,984,68,WHITE,cue)}
     </g>)
 }

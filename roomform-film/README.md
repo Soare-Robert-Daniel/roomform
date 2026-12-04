@@ -16,13 +16,13 @@ A 2-minute 24-second listening film. Animated instruments share the frame with c
 
 ## Filter bench
 
-The listening example exaggerates the midrange with a +15 dB bell at 900 Hz (Q 1.1) and attenuates the treble with a −10 dB high shelf at 2.4 kHz. The corrected take restores the source recording. This ear-training example is separate from the actual optimizer demonstration below. Playback trims match the loudness of the repeated recording.
+The listening example exaggerates the midrange with a +4.5 dB bell at 450 Hz (Q 0.8) and attenuates the treble with a −12 dB high shelf at 1.55 kHz. The corrected take restores the source recording. This ear-training example is separate from the actual optimizer demonstration below. Playback trims match the loudness of the repeated recording.
 
 The algorithm demonstration models two +9 dB peaks, at 480 Hz (Q 1.6) and 900 Hz (Q 3). Sample this response with bandResponse at fineFs in src/profile.ts. Call optimize with the display and detail curves, the flat target and default settings except for algorithm and maxHz (1 kHz). Light touch returned two narrow, shallow cuts, 486 Hz at −1 dB (Q 3.84) and 892 Hz at −1.5 dB (Q 5.76). Auto match returned 461 Hz at −7.4 dB (Q 1.99) and 981 Hz at −9.4 dB (Q 1.13). Identical parameters drive the sound, curve and phone walkthrough. The meter shows the deepest cut and the dial shows the higher filter’s Q. The graph shows the modeled room response, before playback loudness adjustments.
 
 ## Soundtrack
 
-*Three Lights* is an original 120 BPM electronic score composed for Roomform. The same three-note hook runs through both listening examples. The music is centered in mono so the comparison also works through a single speaker.
+*Three Lights* is an original 120 BPM French-house score composed for Roomform. Its A–C–E hook sits over four-on-the-floor drums, syncopated chord chops and a moving bassline. The same phrase runs through both listening examples. The music is centered in mono so the comparison also works through a single speaker.
 
 For a quick sound check, play `Three-Lights-call-test.ogg`. It contains the two 16-second listening takes encoded as 16 kb/s mono Opus. The correction starts at 0:16. This is a local compression test; Zoom’s processing and each attendee’s connection can vary.
 

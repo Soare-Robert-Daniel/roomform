@@ -40,101 +40,121 @@ impl Noise {
         (self.0 as f64 / u32::MAX as f64) * 2. - 1.
     }
 }
+// A felt beater, a short clap and a brushed off-beat provide the room kit.
 fn kick(track: &mut Stem, at: f64, velocity: f64) {
-    play(track, at, 0.42, velocity, |t| {
-        let p = TAU * (49. * t + 1.6 * (1. - (-t * 45.).exp()) + 0.38 * (1. - (-t * 150.).exp()));
-        (p.sin() * (-t * 12.).exp() + 0.16 * (p * 1.7).sin() * (-t * 60.).exp())
-            * gate(t, 0.42, 0.0015, 0.05)
+    play(track, at, 0.39, velocity, |t| {
+        let p = TAU * (50.5 * t + 1.13 * (1. - (-t * 36.).exp()) + 0.24 * (1. - (-t * 105.).exp()));
+        let body = p.sin() + 0.20 * (2. * p).sin() * (-t * 25.).exp();
+        body.tanh() * (-t * 11.4).exp() * gate(t, 0.39, 0.0025, 0.058)
     });
 }
-fn rim(track: &mut Stem, at: f64, v: f64, seed: u32) {
+fn clap(track: &mut Stem, at: f64, level: f64, seed: u32) {
     let mut noise = Noise(seed);
-    let mut last = 0.;
-    play(track, at, 0.22, v, |t| {
-        let n = noise.next();
-        let h = n - 0.64 * last;
-        last = n;
-        let hand = (-t * 37.).exp()
-            + 0.7 * (-(t - 0.014).abs() * 185.).exp()
-            + 0.35 * (-(t - 0.028).abs() * 130.).exp();
-        let stick = 0.76 * (TAU * t * 218.).sin() * (-t * 28.).exp()
-            + 0.38 * (TAU * t * 846.).sin() * (-t * 72.).exp();
-        (0.66 * h * hand + stick) * gate(t, 0.22, 0.0007, 0.03)
+    let mut silk = 0.;
+    let mut base = 0.;
+    play(track, at, 0.22, level, |t| {
+        silk += 0.43 * (noise.next() - silk);
+        base += 0.12 * (silk - base);
+        let hands = (-t * 26.).exp()
+            + 0.66 * (-(t - 0.017).abs() * 140.).exp()
+            + 0.37 * (-(t - 0.030).abs() * 143.).exp();
+        let palm = (TAU * 179. * t).sin() * (-t * 31.).exp()
+            + 0.28 * (TAU * 391. * t).sin() * (-t * 45.).exp();
+        (0.63 * palm + 1.32 * (silk - base) * hands) * gate(t, 0.22, 0.0014, 0.04)
     });
 }
-fn hat(track: &mut Stem, at: f64, long: bool, v: f64, seed: u32) {
-    let mut rng = Noise(seed);
-    let mut last = 0.;
-    let len = if long { 0.25 } else { 0.079 };
-    play(track, at, len, v, |t| {
-        let n = rng.next();
-        let high = n - last;
-        last = n;
-        let metal = (TAU * 4417. * t).sin() * (TAU * 2689. * t).sin()
-            + 0.35 * (TAU * 6983. * t).sin() * (TAU * 3197. * t).sin();
-        (0.61 * high + 0.26 * metal)
-            * (-t * if long { 16. } else { 57. }).exp()
-            * gate(t, len, 0.002, 0.019)
+fn brush(track: &mut Stem, at: f64, len: f64, level: f64, seed: u32) {
+    let mut noise = Noise(seed);
+    let mut air = 0.;
+    let mut mid = 0.;
+    let mut fabric = 0.;
+    play(track, at, len, level, |t| {
+        air += 0.53 * (noise.next() - air);
+        mid += 0.25 * (air - mid);
+        fabric += 0.56 * ((air - mid) - fabric);
+        fabric * (-t * 3. / len).exp() * gate(t, len, 0.012, 0.032)
     });
 }
-fn bass(track: &mut Stem, at: f64, key: i32, len: f64, v: f64, slide: bool) {
-    let f = freq(key);
-    play(track, at, len, v, |t| {
+fn bass(track: &mut Stem, at: f64, note: i32, len: f64, level: f64, slide: bool) {
+    let f = freq(note);
+    play(track, at, len, level, |t| {
         let p = TAU
             * f
             * (t + if slide {
-                0.011 * (1. - (-t * 25.).exp())
+                0.0038 * (1. - (-t * 23.).exp())
             } else {
                 0.
             });
-        let pick = (-t * 10.).exp();
+        let pick = (-t * 8.).exp();
         let body = p.sin()
-            + 0.42 * (2. * p).sin()
-            + 0.18 * (3. * p + 0.12).sin()
-            + pick * 0.23 * (4. * p).sin();
-        (body * 1.2).tanh() * (0.62 + 0.38 * pick) * gate(t, len, 0.009, 0.074)
+            + (0.28 + 0.12 * pick) * (2.002 * p).sin()
+            + 0.19 * (3.003 * p).sin()
+            + 0.09 * pick * (4.008 * p).sin();
+        (1.14 * body).tanh() * (0.66 + 0.34 * pick) * gate(t, len, 0.007, 0.043)
     });
 }
-fn epiano(track: &mut Stem, at: f64, key: i32, len: f64, v: f64) {
-    let f = freq(key);
-    let phase = (key % 5) as f64 * 0.071;
-    play(track, at, len, v, |t| {
+
+// Model the plucking hand and pickup separately. Their positions cancel different
+// harmonics on each string; the fretting hand damps the chord at the end of a chop.
+fn guitar_string(track: &mut Stem, at: f64, note: i32, len: f64, level: f64, string: usize) {
+    let f = freq(note);
+    let pick = 0.22 + 0.035 * string as f64;
+    let pickup = 0.36 - 0.019 * string as f64;
+    let mut gains = [0.; 8];
+    for (i, g) in gains.iter_mut().enumerate() {
+        let h = (i + 1) as f64;
+        *g = (0.5 * TAU * h * pick).sin() * (0.5 * TAU * h * pickup).sin() / h.powf(1.38);
+    }
+    let mut lp = 0.;
+    play(track, at, len, level, |t| {
+        let phase = TAU * f * t;
+        let mut v = 0.;
+        for (i, g) in gains.iter().enumerate() {
+            let h = (i + 1) as f64;
+            v += g * (phase * h * (1. + 0.00006 * h * h)).sin() * (-t * (2.2 + 1.5 * h)).exp();
+        }
+        lp += 0.36 * (v - lp);
+        1.7 * lp * gate(t, len, 0.0038, 0.047)
+    });
+}
+fn strum(track: &mut Stem, at: f64, chord: &[i32; 4], len: f64, level: f64, up: bool) {
+    for (i, &note) in chord.iter().enumerate() {
+        let order = if up { 3 - i } else { i };
+        guitar_string(
+            track,
+            at + order as f64 * 0.0058,
+            note,
+            len,
+            level * (1. - 0.06 * i as f64),
+            i,
+        );
+    }
+}
+// Soft lower-register electric keys. The gentle tuning spread and damped
+// third harmonic give a little amplifier colour without a bell-like attack.
+fn keyboard(track: &mut Stem, at: f64, note: i32, len: f64, level: f64) {
+    let f = freq(note);
+    let mut lp = 0.;
+    play(track, at, len, level, |t| {
+        let p = TAU * f * t + 0.037 * (TAU * 3.9 * t).sin();
+        let front = (-t * 6.8).exp();
+        let core = 0.67 * p.sin()
+            + 0.36 * (p * 1.0019 + 0.21).sin()
+            + (0.21 + 0.08 * front) * (p * 2.002 + 0.2).sin()
+            + 0.17 * (p * 3.004 + 0.32).sin()
+            + 0.045 * front * (p * 4.009).sin();
+        lp += 0.22 * (core - lp);
+        lp * (0.48 + 0.52 * (-t * 2.6).exp()) * gate(t, len, 0.026, 0.14)
+    });
+}
+fn velvet(track: &mut Stem, at: f64, n: i32, len: f64, level: f64) {
+    let f = freq(n);
+    play(track, at, len, level, |t| {
         let p = TAU * f * t;
-        let tine = (p + 1.09 * (-t * 5.8).exp() * (p * 2.002 + phase).sin()).sin();
-        let bell = (p * 2.006 + 0.43 * (p * 3.98).sin()).sin();
-        (tine * (0.4 + 0.6 * (-t * 2.6).exp()) + 0.27 * bell * (-t * 4.).exp())
-            * gate(t, len, 0.012, 0.19)
-    });
-}
-// The lead has a mallet attack and a reed-like sustained body: enough energy
-// near 900 Hz to expose the demo resonance on small speakers.
-fn lantern(track: &mut Stem, at: f64, key: i32, len: f64, v: f64) {
-    let f = freq(key);
-    play(track, at, len, v, |t| {
-        let vib = (TAU * 4.8 * t).sin() * (1. - (-t * 2.1).exp());
-        let p = TAU * f * t + 0.14 * vib;
-        let snap = (-t * 12.).exp();
-        let body = 0.69 * p.sin()
-            + 0.46 * (2. * p + 0.24).sin()
-            + 0.20 * (3. * p + 0.31).sin()
-            + 0.09 * (4. * p - 0.2).sin()
-            + 0.047 * (6. * p).sin();
-        let tine = (p * 3.014 + (p * 1.995).sin() * 1.8 * snap).sin();
-        let buzz = (p * 8.01).sin() + 0.43 * (p * 10.99).sin();
-        (body * (0.61 + 0.39 * (-t * 2.7).exp())
-            + 0.21 * tine * snap
-            + 0.11 * buzz * (-t * 5.).exp())
-            * gate(t, len, 0.0045, 0.110)
-    });
-}
-fn pad(track: &mut Stem, at: f64, key: i32, len: f64, v: f64) {
-    let f = freq(key);
-    play(track, at, len, v, |t| {
-        let p = TAU * f * t;
-        let swell = (0.80 + 0.20 * (TAU * 0.53 * t).cos()) * (1. - (-t * 4.).exp());
-        (p.sin() + 0.5 * (1.0018 * p).sin() + 0.15 * (2. * p).sin())
-            * swell
-            * gate(t, len, 0.14, 0.48)
+        let chorused = 0.60 * (p + 0.09 * (TAU * 0.64 * t).sin()).sin()
+            + 0.32 * (p * 0.9981).sin()
+            + 0.33 * (p * 1.0028).sin();
+        (chorused + 0.18 * (2. * p).sin() + 0.08 * (3. * p).sin()) * gate(t, len, 0.32, 0.45)
     });
 }
 fn delay(track: &mut Stem, seconds: f64, gain: f32) {
@@ -160,167 +180,169 @@ fn hook(track: &mut Stem, start: f64, count: usize, level: f64, variant: usize) 
             _ => notes[i],
         };
         let v = [1., 0.83, 0.96, 0.69][i % 4];
-        lantern(track, start + f64::from(t), n, lengths[i], level * v);
+        keyboard(
+            track,
+            start + f64::from(t),
+            n - 12,
+            lengths[i] + 0.10,
+            level * v,
+        );
     }
 }
 fn arrangement() -> Stem {
-    let mut leads = stem();
-    let mut keys = stem();
+    let mut lead = stem();
+    let mut guitars = stem();
     let mut rhythm = stem();
     let mut low = stem();
-    // Guitar-width electric-piano voicings. The fifth chord is the home cadence.
-    let chords = [
-        [53, 60, 64, 69],
-        [53, 57, 62, 69],
-        [53, 58, 62, 69],
-        [52, 57, 62, 67],
-        [50, 57, 60, 65],
+    let mut strings = stem();
+    // Am9 / D13 / Gmaj9 / Cmaj9. Independent bass and guitar motion gives the
+    // loop its lift; the root returns on the following downbeat.
+    let voicings = [
+        [55, 59, 60, 64],
+        [54, 59, 60, 64],
+        [54, 57, 59, 62],
+        [52, 55, 59, 62],
     ];
-    let roots = [38, 34, 43, 33, 38];
-    for bar in 0..64 {
+    let roots = [45, 38, 43, 36];
+    for bar in 0..62 {
         let at = bar as f64 * 2.;
-        let end = bar >= 62;
-        let suspended = (13..17).contains(&bar);
-        let pickup = (25..28).contains(&bar);
-        let open = bar < 2;
-        let voice = if end { 4 } else { (bar / 2) % 4 };
-        let chord = chords[voice];
-        let root = roots[voice];
-        let energy = if open {
-            0.52
-        } else if suspended {
-            0.22
-        } else if pickup {
-            0.64
-        } else if (19..25).contains(&bar) {
-            0.94
+        let intro = bar < 2;
+        let breakbeat = (13..17).contains(&bar);
+        let lift = (19..25).contains(&bar) || (46..50).contains(&bar);
+        let reprise = (56..62).contains(&bar);
+        let groove = if intro {
+            0.78
+        } else if breakbeat {
+            0.50
         } else {
-            0.83
+            0.94
         };
-        // Half-time pocket with a slightly late handclap and occasional ghost kick.
-        if !end {
-            for (off, vel) in [(0., 1.), (0.778, 0.54), (1.51, 0.78)] {
-                if open && off != 0. || suspended && off != 0. {
-                    continue;
-                }
-                kick(&mut rhythm, at + off, 0.9 * vel * energy);
-            }
-            if !suspended {
-                rim(
-                    &mut rhythm,
-                    at + 1.018,
-                    0.55 * energy,
-                    3469 + bar as u32 * 7,
-                );
-                if bar % 4 == 3 {
-                    rim(&mut rhythm, at + 1.783, 0.18 * energy, 723 + bar as u32);
-                }
-                for n in 0..8 {
-                    if open && n % 2 == 1 {
-                        continue;
-                    }
-                    let swing = if n % 2 == 1 { 0.021 } else { 0. };
-                    hat(
-                        &mut rhythm,
-                        at + n as f64 * 0.25 + swing,
-                        n == 7 && bar % 2 == 1,
-                        energy * if n % 2 == 0 { 0.119 } else { 0.083 },
-                        8991 + bar as u32 * 32 + n,
-                    );
-                }
-            }
-        }
-        if !open && !end {
-            bass(
-                &mut low,
-                at,
-                root,
-                if suspended { 1.72 } else { 0.71 },
-                0.66 * energy,
-                false,
+        let chord_id = (bar / 2) % 4;
+        let root = roots[chord_id];
+        let chord = voicings[chord_id];
+        // Straight quarter-note kick. The upbeats lean a few milliseconds late.
+        for beat in 0..4 {
+            kick(
+                &mut rhythm,
+                at + beat as f64 * 0.5,
+                groove * [0.94, 0.82, 0.89, 0.82][beat],
             );
-            if !suspended {
-                bass(&mut low, at + 0.843, root + 12, 0.23, 0.35 * energy, false);
-                bass(
-                    &mut low,
-                    at + 1.26,
-                    if bar % 2 == 0 { root + 7 } else { root },
-                    0.57,
-                    0.50 * energy,
-                    true,
+            if beat % 2 == 1 && !breakbeat {
+                clap(
+                    &mut rhythm,
+                    at + beat as f64 * 0.5 + 0.012,
+                    0.46 * groove,
+                    1739 + bar as u32 * 4 + beat as u32,
+                );
+            }
+            if !breakbeat {
+                brush(
+                    &mut rhythm,
+                    at + beat as f64 * 0.5 + 0.257,
+                    if beat == 3 { 0.16 } else { 0.109 },
+                    if intro { 0.13 } else { 0.21 },
+                    1123 + bar as u32 * 32 + beat as u32,
                 );
             }
         }
-        if !open && !end {
-            let gain = if suspended { 0.058 } else { 0.083 };
-            for (i, n) in chord.iter().enumerate() {
-                epiano(
-                    &mut keys,
-                    at + 0.031 + i as f64 * 0.009,
-                    *n,
-                    if suspended { 1.66 } else { 0.87 },
-                    gain,
-                );
-                if !suspended && bar % 2 == 1 {
-                    epiano(
-                        &mut keys,
-                        at + 1.284 + i as f64 * 0.007,
-                        *n + 12,
-                        0.37,
-                        gain * 0.61,
-                    );
+        if breakbeat {
+            strum(&mut guitars, at + 0.262, &chord, 0.68, 0.21, false);
+            bass(&mut low, at + 0.115, root, 1.22, 0.44, false);
+        } else {
+            // Alternating up-/downstrokes and short ghost strokes: one fretting
+            // hand releases the whole chord for the crisp disco articulation.
+            let stroke_level = if intro { 0.12 } else { 0.275 };
+            for (off, len, vel, up) in [
+                (0.262, 0.19, 1., true),
+                (0.639, 0.105, 0.56, false),
+                (0.864, 0.102, 0.66, true),
+                (1.262, 0.20, 0.92, true),
+                (1.761, 0.14, 0.84, true),
+            ] {
+                strum(&mut guitars, at + off, &chord, len, stroke_level * vel, up);
+            }
+            if !intro {
+                let approach = if bar % 2 == 0 {
+                    root + 7
+                } else {
+                    roots[((bar + 1) / 2) % 4] - 1
+                };
+                for (off, n, len, v) in [
+                    (0.018, root, 0.35, 1.),
+                    (0.39, root + 12, 0.125, 0.57),
+                    (0.655, root + 7, 0.22, 0.78),
+                    (0.924, root, 0.26, 0.89),
+                    (1.274, root + 12, 0.20, 0.88),
+                    (1.61, root + 7, 0.16, 0.65),
+                    (1.815, approach, 0.156, 0.66),
+                ] {
+                    bass(&mut low, at + off, n, len, 0.56 * v, off > 1.8);
                 }
+            } else if bar == 1 {
+                bass(&mut low, at + 0.52, root, 0.86, 0.35, false);
             }
         }
-        if !open && (bar % 2 == 0 || end) {
-            for n in [chord[0], chord[1] + 12] {
-                pad(
-                    &mut keys,
+        if bar % 2 == 0 && !intro {
+            for n in [chord[0] - 12, chord[1], chord[3]] {
+                velvet(
+                    &mut strings,
                     at,
                     n,
-                    if end { 1.8 } else { 3.8 },
-                    if suspended { 0.036 } else { 0.026 },
+                    3.98,
+                    if lift || reprise { 0.067 } else { 0.043 },
                 );
             }
         }
-        if (19..25).contains(&bar) || (45..49).contains(&bar) {
-            // Small electronic counterline for the calibration / settings machine.
-            for i in 0..8 {
-                let n = chord[[0, 2, 1, 3, 1, 2, 0, 1][i]];
-                epiano(&mut keys, at + i as f64 * 0.25, n + 12, 0.17, 0.079);
+        if lift || reprise {
+            // Answer the chop with an occasional short legato counterline well
+            // below the lead. It opens the filter section without adding noise.
+            for (offset, n) in [(0.518, chord[1]), (1.531, chord[2])] {
+                keyboard(&mut strings, at + offset, n, 0.33, 0.065);
             }
         }
     }
-    for (start, count, vol, variant) in [
-        (0., 16, 0.49, 0),
-        (16., 12, 0.41, 1),
-        (32., 16, 0.34, 2),
-        (48., 8, 0.38, 1),
-        (56., 16, 0.53, 0),
-        (72., 16, 0.41, 1),
-        (88., 16, 0.44, 2),
-        (104., 16, 0.48, 0),
-        (120., 4, 0.50, 0),
+    for (start, count, level, variant) in [
+        (0., 16, 0.43, 0),
+        (16., 12, 0.35, 1),
+        (32., 16, 0.30, 2),
+        (48., 8, 0.36, 1),
+        (56., 16, 0.40, 0),
+        (72., 16, 0.35, 1),
+        (88., 16, 0.36, 2),
+        (104., 16, 0.39, 0),
+        (120., 4, 0.39, 0),
     ] {
-        hook(&mut leads, start, count, vol, variant);
+        hook(&mut lead, start, count, level, variant);
     }
-    // The final answer resolves the three-note question on D rather than looping.
-    kick(&mut rhythm, 124., 0.69);
-    bass(&mut low, 124., 38, 2.4, 0.45, false);
-    for (i, n) in [50, 57, 60, 65, 69, 76].iter().enumerate() {
-        epiano(&mut keys, 124. + i as f64 * 0.035, *n, 2.65, 0.12);
+    kick(&mut rhythm, 124., 0.88);
+    bass(&mut low, 124., 45, 1.64, 0.52, false);
+    strum(&mut guitars, 124.032, &voicings[0], 1.76, 0.30, false);
+    for n in [48, 55, 59, 64] {
+        velvet(&mut strings, 124., n, 2.77, 0.079);
     }
-    lantern(&mut leads, 124., 74, 2.08, 0.48);
-    delay(&mut leads, 0.375, 0.13);
-    delay(&mut leads, 0.071, 0.061);
-    delay(&mut keys, 0.1875, 0.14);
-    delay(&mut keys, 0.054, 0.085);
-    delay(&mut rhythm, 0.043, 0.039);
-    for i in 0..leads.len() {
-        let v = (leads[i] + keys[i] + rhythm[i] + low[i]) * 1.39;
-        leads[i] = 0.91 * v.tanh();
+    keyboard(&mut lead, 124.06, 57, 1.65, 0.34);
+    delay(&mut guitars, 0.046, 0.10);
+    delay(&mut guitars, 0.1875, 0.073);
+    delay(&mut lead, 0.094, 0.115);
+    delay(&mut lead, 0.375, 0.082);
+    delay(&mut rhythm, 0.031, 0.026);
+    let mut previous_guitar = 0f32;
+    let mut after_amp = 0f32;
+    for i in 0..lead.len() {
+        let t = i as f64 / RATE as f64;
+        let beat = t % 0.5;
+        let recovery = 1. - 0.21 * (-beat * 12.).exp();
+        // Slow sweep across the chopped guitar's low mids, like opening a
+        // sampled record on a mixer. Smooth both sides of the simulated amplifier.
+        let cutoff = 1550. + 650. * (TAU * t / 16. - 0.8).sin() + 250. * (TAU * t / 7.).sin();
+        let alpha = (1. - (-TAU * cutoff / RATE as f64).exp()) as f32;
+        previous_guitar += alpha * (guitars[i] - previous_guitar);
+        after_amp += 0.52 * (previous_guitar - after_amp);
+        let bed = after_amp + strings[i] + lead[i];
+        let mix = bed * recovery as f32 + low[i] * (0.86 + 0.14 * recovery as f32) + rhythm[i];
+        lead[i] = 0.90 * (1.34 * mix).tanh();
     }
-    leads
+    lead
 }
 fn main() -> io::Result<()> {
     let samples = arrangement();

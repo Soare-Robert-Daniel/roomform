@@ -24,7 +24,7 @@ pub fn audio() -> AudioMap<'static> {
             // Run one continuous performance. Overlap the two aligned recordings
             // briefly as the algorithm selector moves, avoiding a cut mid-note.
             let (start, end) = if i == 0 { (0., 10.15) } else { (9.85, 20.) };
-            let mut track = super::score::backing(start..end, start, [-10.8, -5.9][i])
+            let mut track = super::score::backing(start..end, start, [-10.8, -9.0][i])
                 .fade_in(if i == 0 { 2.0 } else { 0.30 })
                 .fade_out(if i == 0 { 0.30 } else { 0.09 });
             for &(hz, gain, q) in ROOM.iter().chain(cuts.iter()) {
