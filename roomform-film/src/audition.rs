@@ -29,8 +29,14 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
     let side = if second { "2" } else { "1" };
     // Display the same source waveform for both takes so the graphic cannot reveal the vote.
     let data = ctx
-        .get_audio(super::SCORE)
-        .map(|a| a.get_frame_data(1400, ((47. + age) * 30.).round() as usize, 30))
+        .get_audio("funkorama.m4a")
+        .map(|a| {
+            a.get_frame_data(
+                1400,
+                ((super::score::TAKE_OFFSET + age) * 30.).round() as usize,
+                30,
+            )
+        })
         .unwrap_or(&[]);
     let mut trace = String::new();
     for (i, &v) in data.iter().step_by(8).enumerate() {
@@ -51,8 +57,8 @@ pub fn listen(t: f32, ctx: &FFramesContext<'_, '_>) -> Svgr<'static> {
       <g transform="translate(0 29)"><rect width="1920" height="45" fill={accent}/>{ribbon}</g>
       {label(88,208,38,INK,"THE LISTENING TEST     /     SIMULATED ROOM")}
       {label(81,405,132,INK,if second{"Take two."}else{"Take one."})}
-      {label(90,513,51,INK,"Listen to the keys")}
-      {label(90,583,51,INK,"and the horn.")}
+      {label(90,513,51,INK,"Listen for the knock")}
+      {label(90,583,51,INK,"and the nasal ring.")}
       <rect x="92" y="672" width="76" height="70" rx="9" fill={INK}/>
       {label(111,725,51,PAPER,side)} {label(190,722,36,INK,"Blind audition")}
       <path d="M94 905H780" stroke={INK} stroke-width="2"/><path d={trace} fill="none" stroke={INK} stroke-width="6"/>

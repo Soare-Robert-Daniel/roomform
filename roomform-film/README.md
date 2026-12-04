@@ -1,24 +1,38 @@
 # The People vs the Room
 
-A 79-second music-led courtroom film about Roomform. The listening seat testifies, a box-headed keyboard and a horn introduce two troublesome frequencies, and the audience gets a blind vote. The walkthrough uses captures from Roomform’s example room. The listening test uses a separate, deliberately exaggerated simulation.
+A 95-second music-led courtroom film about Roomform. A flying record becomes a loudspeaker, the listening seat testifies, and the audience gets a blind vote. The walkthrough uses captures from Roomform’s example room. The listening comparison and the fitting demonstration use a simulated room.
 
-## Listening cues
+## Screening cues
 
-- 0:15–0:19 — Roomform’s logarithmic measurement sweep.
-- 0:29–0:37 — Solo instrument clues for the boxy 480 Hz sound and nasal 900 Hz ring.
-- 0:41–0:53 — Two six-second takes of the same performance with visually identical playback cues. Choose one before the reveal.
-- 0:57–1:05 — Four two-second excerpts alternate between original and corrected. The animated response shows the EQ response before playback loudness matching.
-- 1:05 — The printed example shows the two filters to enter in a parametric EQ.
+| Time | Picture and sound |
+| --- | --- |
+| 0:15 | Roomform’s four-second logarithmic sweep. |
+| 0:29 | The same recorded riff twice. First a 480 Hz coloration, then a 900 Hz coloration. |
+| 0:41 | Two blind takes. The second removes both simulated peaks. |
+| 0:53 | Audience ballot, followed by a two-second alternating replay. |
+| 1:05 | A rotary range selector, moving-coil meter and response scope show four settings on the same four-second passage. |
+| 1:21 | An EQ slip prints the final Auto match filters. |
+| 1:28 | The band plays out. |
 
-Two cascaded peaking filters simulate room coloration at 480 Hz (+9 dB, Q 1.6) and 900 Hz (+9 dB, Q 3). The corrected version removes both. A constant audition trim on the original brings playback loudness close to the corrected take. The soundtrack includes original garage funk, plucked strings, solo keys and horn, synth and brass.
+## Filter bench
+
+The room model cascades +9 dB peaking filters at 480 Hz (Q 1.6) and 900 Hz (Q 3). The blind comparison contrasts that model with the dry recording, with a playback trim for comparable loudness.
+
+The four-way experiment runs the same modeled response through the app’s fitting logic. Sample the model with bandResponse at fineFs in src/profile.ts. Call optimize with the display and detail curves, the flat target and default settings except for algorithm and maxHz. Light touch at 500 Hz returns a 1 dB cut at 486 Hz. Auto match at 500 Hz returns a 9.5 dB cut at 480 Hz. At 1 kHz, Auto match returns two cuts, at 461 Hz and 981 Hz. The film uses the resulting frequency, gain and Q values for both audio and animation. The meter shows the deepest individual cut. The scope shows the combined room and correction response before playback loudness matching.
+
+## Music credits
+
+Kevin MacLeod recordings from the Roomform playlist, used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The film excerpts, edits, fades, adjusts levels and filters these recordings.
+
+- [Funkorama](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100474)
+- [Danse Macabre](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100546)
+- [Cipher](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100844)
 
 ## Rebuild
 
 From this directory on macOS with Metal:
 
 ```sh
-cargo run --release -- preview 29s
+cargo run --release -- preview 65s
 cargo run --release -- render -o Roomform-hackathon.mp4
 ```
-
-The reproducible stereo score and its instruments are in tools/trial-score.rs.

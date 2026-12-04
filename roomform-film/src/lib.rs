@@ -1,18 +1,27 @@
 mod audition;
 mod exhibits;
 mod jury;
+mod score;
+mod settings;
 mod trial;
 mod witnesses;
 
 use fframes::{
-    AudioMap, AudioTimestamp::Second, AudioTrack, Color, Duration, FFramesContext, Frame, Scene,
-    Scenes, Svgr, Video, include_media_dir, svgr,
+    AudioMap, Color, Duration, FFramesContext, Frame, Scene, Scenes, Svgr, Video,
+    include_media_dir, svgr,
 };
 
 include_media_dir!(pub struct RoomformFilmMedia, "media", stereo);
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
-const SCORE: &str = "people-vs-130.wav";
+fn music_pulse(t: f32, ctx: &FFramesContext<'_, '_>) -> f32 {
+    let Some(audio) = ctx.get_audio("funkorama.m4a") else {
+        return 0.;
+    };
+    let samples = audio.get_frame_data(1400, (t * 30.).round() as usize, 30);
+    let power = samples.iter().map(|v| v * v).sum::<f32>() / samples.len().max(1) as f32;
+    (power.sqrt() * 4.).clamp(0., 1.)
+}
 
 #[derive(Debug)]
 enum Act {
@@ -25,6 +34,7 @@ enum Act {
     Listen,
     Vote,
     Reveal,
+    Settings,
     Export,
     Verdict,
 }
@@ -42,6 +52,7 @@ impl Scene for Act {
             Listen => "Blind listening test",
             Vote => "Cast your vote",
             Reveal => "The replay",
+            Settings => "The filter bench",
             Export => "Take the settings home",
             Verdict => "The verdict",
         }
@@ -53,7 +64,15 @@ impl Scene for Act {
             Instructions | Vote => 4.,
             Measure | Calibrate | Lineup | Reveal => 8.,
             Listen => 12.,
+            Settings => 16.,
         })
+    }
+    fn audio(&self) -> AudioMap<'_> {
+        if matches!(self, Settings) {
+            settings::audio()
+        } else {
+            AudioMap::none()
+        }
     }
     fn render_frame<'a>(&'a self, frame: Frame, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         let t = frame.seconds() as f32;
@@ -62,11 +81,12 @@ impl Scene for Act {
             Witness => trial::room(t),
             Measure => exhibits::measure(t, ctx),
             Calibrate => exhibits::calibrate(t, ctx),
-            Lineup => witnesses::lineup(t),
+            Lineup => witnesses::lineup(t, music_pulse(score::TAKE_OFFSET + t % 4., ctx)),
             Instructions => jury::instruction(t),
             Listen => audition::listen(t, ctx),
             Vote => jury::vote(t),
             Reveal => audition::reveal(t),
+            Settings => settings::bench(t),
             Export => jury::export(t),
             Verdict => trial::verdict(t),
         }
@@ -89,10 +109,7 @@ impl Video for RoomformFilmVideo {
         Duration::Auto
     }
     fn audio(&self) -> AudioMap<'_> {
-        AudioMap::from([
-            AudioTrack::new(SCORE, Second(0.)..Second(79.)),
-            AudioTrack::new("sweep.wav", Second(15.)..Second(19.)).gain_db(-3.),
-        ])
+        score::music()
     }
     fn define_scenes(&self) -> Scenes<'_> {
         Scenes::from(vec![
@@ -105,6 +122,7 @@ impl Video for RoomformFilmVideo {
             &Listen,
             &Vote,
             &Reveal,
+            &Settings,
             &Export,
             &Verdict,
         ])

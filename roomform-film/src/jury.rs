@@ -87,11 +87,11 @@ pub fn export(t: f32) -> Svgr<'static> {
         <g clip-path="url(#verdictPrinter)"><g transform={format!("translate(68 {})",160.-555.*(1.-fed))}>
           <path d={format!("M0 0H750V540H736{teeth}H0Z")} fill={PAPER}/>
           {text(37,87,52,INK,"FILTER SLIP")}
-          {text(39,146,34,INK,"Simulated listening room")}
+          {text(39,146,34,INK,"Auto match    /    1 kHz limit")}
           <path d="M37 181H716" stroke={INK} stroke-width="4" stroke-dasharray="14 8"/>
           {text(39,244,36,INK,"Frequency")}{text(343,244,36,INK,"Gain")}{text(597,244,36,INK,"Q")}
-          {text(38,330,53,INK,"480 Hz")}{text(343,330,53,INK,"−9 dB")}{text(595,330,53,INK,"1.6")}
-          {text(38,431,53,INK,"900 Hz")}{text(343,431,53,INK,"−9 dB")}{text(595,431,53,INK,"3.0")}
+          {text(38,330,53,INK,"461 Hz")}{text(343,330,53,INK,"−7.4 dB")}{text(595,330,53,INK,"1.99")}
+          {text(38,431,53,INK,"981 Hz")}{text(343,431,53,INK,"−9.4 dB")}{text(595,431,53,INK,"1.13")}
           <path d="M38 473h678" stroke={INK} stroke-width="4" stroke-dasharray="14 8"/>
         </g></g>
       </g>

@@ -1,5 +1,6 @@
-// Two instrument portraits give each short ear-training example a visual identity.
+// Funkorama's ensemble plays the same passage under both band boosts.
 use fframes::{Svgr, svgr};
+use std::f32::consts::TAU;
 
 const INK: &str = "#191424";
 const PAPER: &str = "#FFF0CE";
@@ -7,92 +8,96 @@ const RED: &str = "#FF503B";
 const LIME: &str = "#D8FF43";
 const VIOLET: &str = "#8964F6";
 
-fn type_at(x: i32, y: i32, px: i32, color: &'static str, text: &'static str) -> Svgr<'static> {
-    svgr!(<text x={x} y={y} font-size={px} font-family="DM Sans" font-weight="500" fill={color}>{text}</text>)
+fn text(x: i32, y: i32, size: i32, color: &'static str, words: &'static str) -> Svgr<'static> {
+    svgr!(<text x={x} y={y} font-family="DM Sans" font-size={size} font-weight="500" fill={color}>{words}</text>)
 }
 
-fn box_keys(t: f32) -> Svgr<'static> {
-    let knock = (-8. * (t * 2.).fract()).exp();
-    let keys = (0..7)
-        .map(|k| {
-            let hit = (t * 4.) as i32 % 7 == k;
-            svgr!(<g transform={format!("translate({} {})",k*36,if hit{7.}else{0.})}>
-          <path d="M0 0h34v67l-34 4Z" fill={if hit{LIME}else{PAPER}} stroke={INK} stroke-width="4"/>
-          </g>)
+// A cut-paper electric guitar dancing on its jack lead. The flyaway plectrum,
+// strings and cable move separately from the body on every strum.
+fn guitar(beat: f32, pulse: f32) -> Svgr<'static> {
+    let strum = (beat * 2.).fract();
+    let recoil = (-9. * strum).exp();
+    let bounce = (beat * TAU).cos();
+    let strings = (0..5).map(|i| {
+        let y=200.+i as f32*6.;
+        svgr!(<path d={format!("M145 {y}Q286 {} 399 {}L633 {}",y-1.-10.*recoil, y-18., y-35.)} fill="none" stroke={PAPER} stroke-width="2.5"/>)
+    }).collect::<Vec<_>>();
+    let frets = (0..9)
+        .map(|i| {
+            let x = 365 + i * 29;
+            svgr!(<path d={format!("M{x} {}l4 55",171-i*2)} stroke={PAPER} stroke-width="4"/>)
         })
         .collect::<Vec<_>>();
-    svgr!(<g stroke={INK} stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M186 329l-35 88m145-86 46 69" fill="none" stroke-width="15"/>
-      <path d="M158 398q-21 -12 -41 8l-29 12q-23 13 0 25q36 8 81 -14l6 -17Z M333 391q13 -19 33 -7l39 22q18 17 -10 23q-53 4 -78 -12Z" fill={PAPER}/>
-      <g transform={format!("translate({} {}) rotate({} 255 220)",-7.*knock,-8.*knock,-3.*knock)}>
-        <path d="M101 127l197 -52 112 56 -4 182 -218 62 -92 -59Z" fill={RED}/>
-        <path d="M101 127l197 -52 112 56 -215 65Z" fill={PAPER}/>
-        <path d="M98 128l95 66 -4 179 -92 -59Z" fill={VIOLET}/>
-        <path d="M185 102l80 57 41 -12 -82 -57Z" fill={LIME} stroke-width="4"/>
-        <path d="M108 258l66 45m-64 -27 63 43m-63 -23 57 38" fill="none" stroke-width="3"/>
-        <g transform="matrix(.79 -.22 0 .76 196 264)">{keys}</g>
-        <path d="M230 216l41 -7m38 -14 46 -20" fill="none" stroke-width="10"/>
-        <ellipse cx="255" cy="225" rx="8" ry="13" fill={INK}/><ellipse cx="337" cy="197" rx="8" ry="13" fill={INK}/>
-        <path d="M105 197Q52 163 39 211m359-30q41 5 54 -44" fill="none" stroke-width="12"/>
-        <path d="M34 198q-13 -2 -17 13q-4 14 9 18q3 10 13 10q13 -2 17 -18l-3 -18Z M439 143l-8 -21q-1 -13 8 -11l9 12l4 -26q4 -9 12 -5l2 27l11 -7q12 -6 15 3q-1 14 -16 26l-15 12Z" fill={PAPER}/>
+    svgr!(<g transform={format!("translate(185 {}) rotate({} 290 245)",178.+14.*bounce, -19.+4.*bounce+3.*pulse)} stroke={INK} stroke-linejoin="round" stroke-linecap="round">
+       <path d={format!("M154 316Q120 {} 212 413T438 428q88 -22 130 21",399.+25.*bounce)} fill="none" stroke-width="10"/>
+       <path d="M67 198Q51 167 78 146Q109 119 146 136Q185 158 216 122Q243 90 272 83Q257 127 286 141Q310 154 341 141L354 226Q304 208 285 233Q269 256 289 286Q249 289 213 266Q173 248 145 277Q90 329 43 291Q7 262 36 228Z" fill={RED} stroke-width="12"/>
+       <path d="M111 202Q131 150 178 166Q209 178 240 147Q244 178 283 177L326 176L329 216L257 219Q224 227 221 246Q186 221 148 244Z" fill={PAPER} stroke-width="6"/>
+       <path d="M282 172L606 143l8 61-326 28Z" fill={INK}/>{frets}
+       <path d="M599 141l47-18 71 4 5 38-69 45-44-8Z" fill={LIME} stroke-width="8"/>
+       <path d="M640 121l-4-16m28 15-3-18m27 20 1-17m-53 99 5 15m21-26 8 13m16-27 10 13" fill="none" stroke-width="8"/>
+       <path d="M145 187l3 52m31-63 7 62m48-72 7 58" fill="none" stroke-width="13"/>{strings}
+       <circle cx="208" cy="260" r="8" fill={LIME} stroke-width="4"/>
+       <g transform={format!("translate(239 {}) rotate({})",128.+70.*recoil,-25.+50.*strum)}>
+         <path d="M0 -21Q27 -25 31 -8L14 31Q5 41 -1 31L-26 -1Q-32 -19 0 -21Z" fill={VIOLET} stroke-width="7"/>
+       </g></g>)
+}
+
+fn kit(beat: f32, pulse: f32) -> Svgr<'static> {
+    let kick = (-9. * beat.fract()).exp();
+    let backbeat = (-9. * (beat * 0.5 + 0.5).fract()).exp();
+    let hat = (-8. * (beat * 2.).fract()).exp();
+    svgr!(<g transform="translate(134 149)" stroke={INK} stroke-linecap="round" stroke-linejoin="round">
+      <path d="M122 204v295m0-60-79 63m79-63 72 56M577 185v311m0-74-63 80m63-80 65 67" fill="none" stroke-width="11"/>
+      <g transform={format!("rotate({} 120 193)",hat*11.-3.)}><path d="M4 197q67-29 113-23q59-7 131 17q-82 21-244 6Z" fill={LIME} stroke-width="9"/><path d="M21 218q109 17 202-2" fill="none" stroke-width="10"/></g>
+      <g transform={format!("rotate({} 570 172)",backbeat*10.-3.)}><path d="M448 177q83-32 119-35q76-3 138 27q-95 34-257 8Z" fill={LIME} stroke-width="9"/></g>
+      <g transform={format!("translate(0 {})",pulse*6.)}>
+        <path d="M153 254l8 79q62 23 138-3l11-78Z" fill={PAPER} stroke-width="10"/>
+        <ellipse cx="231" cy="253" rx="80" ry="22" fill={VIOLET} stroke-width="9"/>
+        <path d="M169 276l26 57 23-52 25 54 32-56" fill="none" stroke-width="5"/>
+        <path d="M451 236l12 94q54 24 113 4l13-87Z" fill={RED} stroke-width="10"/>
+        <ellipse cx="519" cy="241" rx="70" ry="21" fill={PAPER} stroke-width="8"/>
       </g>
+      <g transform={format!("translate(374 395) scale({})",1.+0.065*kick+0.035*pulse)}>
+        <path d="M-85-96l-48 41q-56 95 18 153l44 29Z" fill={RED} stroke-width="10"/>
+        <circle r="125" fill={LIME} stroke-width="13"/><circle r="105" fill={INK} stroke-width="3"/>
+        <circle r={53.+22.*kick} fill="none" stroke={PAPER} stroke-width="9"/><circle r="17" fill={RED} stroke-width="4"/>
+      </g>
+      <g transform={format!("rotate({} 118 69)",-22.+43.*hat)}><path d="M115 69l109 132" stroke-width="16"/><path d="M115 69l109 132" stroke={PAPER} stroke-width="7"/></g>
+      <g transform={format!("rotate({} 382 84)",23.-48.*backbeat)}><path d="M382 84l-111 121" stroke-width="16"/><path d="M382 84l-111 121" stroke={PAPER} stroke-width="7"/></g>
     </g>)
 }
 
-fn horn(t: f32) -> Svgr<'static> {
-    let ring = (t * 16.).sin() * (-1.6 * (t % 1.)).exp();
-    let ripple=(0..3).map(|n|{
-        let phase=(t*1.35+n as f32/3.).fract();
-        svgr!(<path d={format!("M{} {}q{} -62 12 -128",418.+55.*phase,151.+33.*phase,54.+20.*phase)}
-          fill="none" stroke={PAPER} stroke-width={5.-3.*phase} opacity={1.-phase}/>)
-    }).collect::<Vec<_>>();
-    svgr!(<g stroke={INK} stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M200 341q4 33 -24 68m92 -73q-1 44 43 62" fill="none" stroke-width="14"/>
-      <path d="M183 399q-16 -9 -43 4l-38 19q-17 16 11 22q48 3 82 -18Z M300 391q15 -17 32 -9l42 19q20 16 -5 22q-42 9 -77 -10Z" fill={PAPER}/>
-      <g transform={format!("rotate({} 230 280)",3.8*ring)}>
-        <path d="M98 166q49 -3 74 53l40 74q15 26 39 18q27 -9 15 -38l-27 -57q-23 -52 31 -85q42 -25 94 -41l30 80q-70 9 -107 27q-13 9 -6 24l21 49q30 69 -32 96q-69 27 -104 -36l-47 -93q-10 -20 -33 -23Z" fill={LIME}/>
-        <path d="M358 102q47 -16 57 -62q34 25 41 73q11 61 -21 101q-15 -28 -55 -41Z" fill={RED}/>
-        <ellipse cx="426" cy="130" rx="23" ry="82" transform="rotate(-8 426 130)" fill={INK}/>
-        <path d="M79 164l25 -3 -12 54 -28 -6Z" fill={PAPER}/>
-        <path d="M168 255l93 -52m-86 67 92 -52m-83 66 92 -52" fill="none" stroke-width="5"/>
-        <path d="M189 237l-13 -25m36 12 -13 -25m37 12 -13 -25" fill="none" stroke-width="8"/>
-        <path d="M168 215l14 -9m9 -4 14 -9m10 -4 14 -9" fill="none" stroke={PAPER} stroke-width="7"/>
-        <ellipse cx="285" cy="143" rx="13" ry="20" fill={PAPER} stroke-width="4"/>
-        <ellipse cx="316" cy="132" rx="13" ry="20" fill={PAPER} stroke-width="4"/>
-        <circle cx="288" cy="146" r="4" fill={INK}/><circle cx="320" cy="135" r="4" fill={INK}/>
-        <path d="M268 126l21 -12m11 1 24 -7" fill="none" stroke-width="6"/>
-      </g>{ripple}
-    </g>)
-}
-
-pub fn lineup(t: f32) -> Svgr<'static> {
+pub fn lineup(t: f32, pulse: f32) -> Svgr<'static> {
     let first = t < 4.;
-    let age = if first { t } else { t - 4. };
-    let spot = if first { RED } else { LIME };
-    let stage = if first { LIME } else { VIOLET };
-    let marks=(0..8).map(|n|svgr!(<path d={format!("M0 {}h832",n*77+40)} stroke={INK} stroke-width="3" opacity=".27"/>)).collect::<Vec<_>>();
-    let print = (0..12)
-        .map(|n| svgr!(<path d={format!("M{} 0l-116 150",n*24+5)} stroke={INK} stroke-width="4"/>))
-        .collect::<Vec<_>>();
-    let snap = (1. - (age / 0.23).min(1.)).powi(2);
-    svgr!(<g>
-      <rect width="1920" height="1080" fill={INK}/>
+    let age = t % 4.;
+    let beat = age / 0.59;
+    let pulse = pulse.clamp(0., 1.);
+    let spot = if first { LIME } else { RED };
+    let stage = if first { VIOLET } else { RED };
+    let enter = (1. - age / 0.38).clamp(0., 1.).powi(3);
+    let wave=(0..3).map(|i|{
+        let p=(beat*0.5+i as f32/3.).fract();
+        let r=75.+p*487.;
+        svgr!(<ellipse cx="488" cy="420" rx={r} ry={0.69*r} fill="none" stroke={PAPER} opacity={0.7*(1.-p)} stroke-width={5.+pulse*9.}/>)
+    }).collect::<Vec<_>>();
+    let ticks=(0..15).map(|i|{
+        let x=1093+i*45;
+        let active=(i as f32) < (pulse*12.+2.);
+        svgr!(<rect x={x} y="834" width="32" height="42" fill={if active{spot}else{"#453d50"}}/>)
+    }).collect::<Vec<_>>();
+    svgr!(<g><rect width="1920" height="1080" fill={INK}/>
       <path d="M0 0H1070L952 1080H0Z" fill={stage}/>
-      <g transform="translate(78 30)">{print}</g>
-      <g transform={format!("translate({} 148) rotate(-3 418 385)",95.+snap*68.)}>
-        <rect x="14" y="18" width="856" height="771" fill={INK}/>
-        <rect width="856" height="771" fill={PAPER} stroke={INK} stroke-width="8"/>
-        <g transform="translate(12 13)"><rect width="832" height="630" fill={if first{VIOLET}else{RED}}/>{marks}</g>
-        <g transform="translate(45 0) scale(1.48)">{if first{box_keys(age)}else{horn(age)}}</g>
-        {type_at(37,728,54,INK,if first{"THE BOX   /   480 Hz"}else{"THE RINGER   /   900 Hz"})}
+      <defs><clipPath id="clubStage"><path d="M56 185L984 120L897 848L74 908Z"/></clipPath></defs>
+      <g clip-path="url(#clubStage)"><rect x="50" y="114" width="946" height="809" fill={INK}/>
+        <path d={format!("M{} 110l-198 740 732-21L{} 110Z",440.+130.*(age*0.9).sin(),765.+58.*(age*1.1).cos())} fill={stage}/>
+        <g transform="translate(20 30)">{wave}</g>
+        <g transform={format!("translate({} 64)",-210.*enter)}>{if first{guitar(beat,pulse)}else{kit(beat,pulse)}}</g>
       </g>
-      <g transform="rotate(2 1450 450)">
-        <path d="M1046 205h738v82h-738Z" fill={spot}/>
-        {type_at(1066,265,50,INK,"THE FREQUENCY LINEUP")}
-        {type_at(1042,471,123,PAPER,if first{"Hear that"}else{"Catch that"})}
-        {type_at(1037,632,128,spot,if first{"boxy knock?"}else{"ring?"})}
-        <path d="M1051 699h704" stroke={PAPER} stroke-width="6"/>
-        {type_at(1050,794,51,PAPER,if first{"The keys sound hollow."}else{"The horn hangs in the air."})}
-      </g>
+      <g transform="rotate(-3 480 834)"><rect x="80" y="815" width="808" height="110" fill={PAPER} stroke={INK} stroke-width="8"/>
+        {text(110,889,58,INK,if first{"EXHIBIT C  /  480 Hz"}else{"EXHIBIT D  /  900 Hz"})}</g>
+      <rect x="1087" y="189" width="646" height="76" fill={spot}/>{text(1106,244,45,INK,"FUNKORAMA   /   ROOM TEST")}
+      {text(1079,446,109,PAPER,if first{"Hear that"}else{"Catch that"})}
+      {text(1078,585,109,spot,if first{"boxy sound?"}else{"nasal ring?"})}
+      {text(1089,713,47,PAPER,if first{"One band boosted."}else{"Same riff. Higher peak."})}{ticks}
     </g>)
 }
