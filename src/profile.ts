@@ -70,7 +70,7 @@ export type TargetId = (typeof targets)[number]["id"];
 export const algorithms = [
   { id: "auto", name: "Auto match", technical: "REW / AutoEq-style · joint f, gain, Q fit · up to 10 bands", use: "Places a filter on the biggest bump, then re-tunes every filter together until the curve sits within your flatness goal. Narrow filters for bass modes, wider ones higher up." },
   { id: "peaks", name: "Tame the loudest notes", technical: "Peak-based EQ", use: "Start here if one or two bass notes boom. It targets separate peaks, so a whole stretch of slightly loud notes may stay uneven." },
-  { id: "gentle", name: "Light touch", technical: "Peak-based · about 1/3 depth · 2 cuts", use: "Cuts only the two biggest booms, and only partly. Pick this if a full fix sounds thin or you move around the room." },
+  { id: "gentle", name: "Light touch", technical: "Local peak prominence · up to 2 partial cuts", use: "Softens up to two notes that stand out from their neighbors. It leaves broad changes in tone and quiet dips alone." },
   { id: "smooth", name: "Ignore tiny spikes", technical: "1/3-octave smoothed peaks", use: "Averages each note with its neighbours before choosing cuts, so narrow spikes that change with every step you take are left alone." },
   { id: "fit", name: "Balance nearby notes", technical: "Greedy least-squares EQ", use: "Try this if several low notes sound heavy together. It checks how each cut affects its neighbors. An isolated peak may stay louder to keep the notes around it closer to your goal." },
   { id: "precise", name: "Closest match", technical: "Greedy least-squares · per-cut Q · 5 cuts", use: "Tries every width for every cut and keeps the best, up to five cuts. Ignores the Width setting." },
@@ -159,7 +159,7 @@ export function optimize(
     case "precise":
       return byFrequency(fit(delta, fs, settings, [0.7, 1, 1.4, 2, 3, 4, 6, 8, 10], 5));
     case "gentle":
-      return byFrequency(peaks(delta, fs, settings, 0.35, 2));
+      return byFrequency(lightTouch(delta, fs, settings, ppo));
     case "smooth": {
       // Average each point over 1/3 octave before choosing peaks.
       const half = Math.round(ppo / 6);
@@ -178,12 +178,46 @@ export const maxQ = (f: number) => (f <= 200 ? 10 : 10 * 0.3 ** (Math.log(f / 20
 const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const octaves = (a: number, b: number) => Math.abs(Math.log2(a / b));
 /** Q from the bump's width at half its height (f0 / bandwidth), within REW's limits. */
-function widthQ(r: readonly number[], fs: readonly number[], k: number) {
+function widthQ(r: readonly number[], fs: readonly number[], k: number, baseline = 0) {
+  const halfHeight = (r[k] + baseline) / 2;
   let lo = k, hi = k;
-  while (lo > 0 && r[lo - 1] > r[k] / 2) lo--;
-  while (hi < r.length - 1 && r[hi + 1] > r[k] / 2) hi++;
+  while (lo > 0 && r[lo - 1] > halfHeight) lo--;
+  while (hi < r.length - 1 && r[hi + 1] > halfHeight) hi++;
   const width = Math.max(fs[hi] - fs[lo], fs[k] * (2 ** (1 / 48) - 1));
   return Math.round(clampNum(fs[k] / width, 0.7, maxQ(fs[k])) * 100) / 100;
+}
+
+// Compare each peak with both shoulders (1/4 to 1/2 octave away). A median
+// keeps a single deep null beside a peak from exaggerating its prominence.
+function lightTouch(delta: readonly number[], fs: readonly number[], settings: Settings, ppo: number): Band[] {
+  const inner = Math.ceil(ppo / 4), outer = Math.floor(ppo / 2);
+  const median = (values: number[]) => {
+    values.sort((a, b) => a - b);
+    const mid = Math.floor(values.length / 2);
+    return (values[mid] + values[Math.floor((values.length - 1) / 2)]) / 2;
+  };
+  const candidates = [];
+  for (let i = inner; i + inner < delta.length && fs[i] <= settings.maxHz; i++) {
+    if (delta[i] <= delta[i - 1] || delta[i] < delta[i + 1]) continue;
+    const left = median(delta.slice(Math.max(0, i - outer), i - inner + 1));
+    const right = median(delta.slice(i + inner, i + outer + 1));
+    const baseline = Math.max(0, left, right);
+    const height = delta[i] - baseline;
+    if (height > Math.max(2, settings.flatness)) candidates.push({ i, height, baseline });
+  }
+  candidates.sort((a, b) => b.height - a.height);
+  const bands: Band[] = [];
+  for (const { i, height, baseline } of candidates) {
+    if (bands.length >= Math.min(2, settings.maxBands) || settings.maxCut <= 0) break;
+    const frequency = Math.round(fs[i]);
+    if (bands.some((band) => octaves(frequency, band.frequency) <= 0.65)) continue;
+    bands.push({
+      frequency,
+      gain: -Math.min(settings.maxCut, Math.round(height * 0.35 * 10) / 10),
+      q: settings.q || widthQ(delta, fs, i, baseline),
+    });
+  }
+  return bands;
 }
 
 // Cuts on the tallest separate peaks; depth is a share of each peak's height.

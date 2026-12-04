@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { algorithms, bandResponse, defaults, demo, demoDetail, fineFs, optimize, targetAt, targetLevels } from "../src/profile.ts";
+import { algorithms, bandResponse, defaults, demo, demoDetail, fineFs, optimize, targetAt, targetLevels, toDisplay } from "../src/profile.ts";
 // Score on the fine grid, 40-500 Hz: RMS error and the tallest remaining peak.
 const score = (bands: any[], s = defaults) => {
   const r = demoDetail.map((d, i) => d + bands.reduce((a, b) => a + bandResponse(fineFs[i], b), 0) - targetAt(s.target, fineFs[i]))
@@ -18,6 +18,27 @@ for (const a of algorithms) {
   console.log(a.id.padEnd(9), `detail: ${fine.length} bands rms ${f.rms.toFixed(2)} peak ${f.peak.toFixed(1)} (${ms.toFixed(0)} ms)`, `| 81-pt: rms ${c.rms.toFixed(2)} peak ${c.peak.toFixed(1)}`);
   assert(f.peak < base.peak && f.rms < base.rms * 1.05, a.id + " must lower the peaks without adding error");
   assert(fine.every((b) => b.gain >= -s.maxCut && b.gain <= s.maxBoost), a.id + " within gain limits");
+}
+// A broad bass shelf with small ripples should survive Light touch. Adding a
+// local resonance should produce a shallow cut relative to that shelf.
+const gentle = { ...defaults, algorithm: "gentle" as const, maxBoost: 3 };
+const shelf = fineFs.map((hz) => 6 / (1 + (hz / 240) ** 3) + 0.35 * Math.sin(20 * Math.log2(hz / 40)));
+const resonance = fineFs.map((hz, i) => shelf[i] + bandResponse(hz, { frequency: 110, gain: 8, q: 5 }));
+const notched = fineFs.map((hz, i) => shelf[i] + bandResponse(hz, { frequency: 110, gain: -12, q: 7 }));
+for (const highResolution of [true, false]) {
+  const solve = (curve: number[], settings = gentle) =>
+    optimize(toDisplay(curve), targetLevels(settings.target), settings, highResolution ? curve : null);
+  assert.deepEqual(solve(shelf), [], "leave gently rippled shelves alone");
+  assert.deepEqual(solve(notched), [], "do not fill a null or cut its shoulders");
+  const [cut, ...others] = solve(resonance);
+  assert(cut && !others.length && Math.abs(Math.log2(cut.frequency / 110)) < 0.1, "find the local resonance");
+  assert(cut.gain >= -3 && cut.gain < -1, "soften the resonance relative to the shelf");
+  assert(Math.abs(bandResponse(55, cut)) < 0.25, "keep surrounding bass within a quarter dB");
+  assert.deepEqual(solve(resonance, { ...gentle, maxHz: 80 }), [], "respect frequency limit");
+  assert.deepEqual(solve(resonance, { ...gentle, maxBands: 0 }), [], "respect band limit");
+  const [limited] = solve(resonance, { ...gentle, q: 2, maxCut: 1 });
+  assert(limited?.q === 2 && limited.gain === -1, "respect chosen width and cut limit");
+  console.log(`Light touch ${highResolution ? "detail" : "81-pt"}: ${cut.frequency} Hz, ${cut.gain} dB, Q ${cut.q}`);
 }
 const auto = optimize(demo, targetLevels("flat"), defaults, demoDetail);
 console.log("auto bands:", auto.map((b) => `${b.frequency}Hz ${b.gain} Q${b.q}`).join(" | "));
