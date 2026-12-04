@@ -942,7 +942,7 @@ kbd.onAccent {
   font-size: 13px;
   line-height: 1.4;
 }
-.probes + .hint {
+.probePanel + .hint {
   margin-top: 12px;
 }
 .probes:disabled .probe {
@@ -2967,12 +2967,14 @@ main h1, main.wide h1 {
 .session { margin-bottom: 14px; }
 .meta { font-size: 12px; }
 .meta .badge { background: transparent; padding: 0; color: var(--muted); }
-.checks, .probes { background: var(--panel); border-radius: 5px; }
+.checks, .probePanel { background: var(--panel); border-radius: 5px; }
 .checks { border: 0; padding: 0 18px; }
 .checks li:last-child { border-bottom: 0; }
 .mark { border-radius: 4px; }
 .checkTitle, .setupTitle { font-weight: 640; }
-.probes { padding: 12px; }
+.probePanel { margin-top: 20px; padding: 12px; }
+.probePanel .probes { margin: 0; padding: 0; }
+.probes legend { margin-bottom: 8px; padding: 0; font-size: 15px; color: var(--ink); }
 .probe { border-radius: 4px; }
 .probe:has(:checked) { background: var(--select-soft); }
 .player {
@@ -3206,16 +3208,21 @@ main h1, main.wide h1 {
 .calibrationPanel .hint { max-width: 80ch; margin: 3px 0 8px; }
 .calibrationPanel button { margin-bottom: 6px; }
 .calibrationActions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
-.captureChart { margin: 8px 0 0; padding: 12px 16px; border-radius: 5px; background: #202627; color: #eef0ea; }
-.captureChart figcaption { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 14px; }
-.captureChart figcaption span { font-size: 12px; color: #c1c8c2; }
-.captureGrid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; margin-top: 10px; font: 10px var(--mono); color: #c1c8c2; }
-.captureScale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
-.captureGrid svg { display: block; width: 100%; height: 84px; }
-.captureGrid svg * { fill: none; vector-effect: non-scaling-stroke; }
-.captureLines { stroke: #495253; }
-.captureGrid polyline { stroke: #ffad76; stroke-width: 2; }
-.captureTicks { position: relative; grid-column: 2; height: 14px; }
+.captureChart { margin: 8px 0 0; padding: 14px 16px 10px; border-radius: 5px; background: #222729; color: #eef0ea; }
+.captureChart figcaption, .captureChart figcaption > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; }
+.captureChart figcaption { justify-content: space-between; font-size: 15px; }
+.captureChart figcaption [role=status] { font-size: 12px; color: #c1c8c2; }
+.traceValue { color: #ffba86; font: 550 16px var(--mono); font-variant-numeric: tabular-nums; }
+.traceValue small { color: #bdc5bf; font: 10px var(--mono); }
+.captureGrid { display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 7px 10px; padding: 12px 9px 5px; margin-top: 8px; background: #181e20; border-radius: 3px; font: 11px/1 var(--mono); color: #bac3bd; }
+.captureScale, .captureScreen, .captureTicks { position: relative; }
+.captureScale span { position: absolute; right: 0; transform: translateY(-50%); }
+.captureGrid svg { display: block; width: 100%; height: clamp(110px, 16vw, 146px); }
+.captureGrid line { stroke: #394244; vector-effect: non-scaling-stroke; }
+.captureGrid polygon { fill: #ffad7618; }
+.captureGrid polyline { fill: none; stroke: #ffad76; stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.traceTip { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #ffbf92; transform: translate(-50%,-50%); }
+.captureTicks { grid-column: 2; height: 15px; }
 .captureTicks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .captureTicks span:first-child { transform: none; }
 .captureTicks span:last-child { transform: translateX(-100%); }

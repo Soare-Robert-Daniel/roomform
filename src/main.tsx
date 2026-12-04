@@ -749,6 +749,7 @@ function App() {
   });
   function stop() {
     if (task() === "calibration") setCalibrationReport("Calibration stopped. Your previous settings are still active.");
+    if (controller && (task() === "calibration" || task() === "sweep") && traceOutcome() === "Recording") setTraceOutcome("Stopped");
     controller?.abort();
     controller = undefined;
     setBusy("");
@@ -936,6 +937,7 @@ function App() {
         active.signal.throwIfAborted();
         setCalibrationStage(stage);
         setTrace([]);
+        setTraceOutcome("Recording");
         setBusy("Opening microphone…");
         const recording = await capture(mic, true, speakers, active.signal, setLevel, setBusy, "sweep", bands, recordTrace);
         active.signal.throwIfAborted();
@@ -943,6 +945,7 @@ function App() {
       });
       active.signal.throwIfAborted();
       batch(() => {
+        setTraceOutcome("Captured");
         acceptBaseline(result.baseline, "sweep");
         setTrims(eqBands.map(() => 0));
         setSettings({ ...config, algorithm: result.winner?.id ?? config.algorithm });
@@ -959,6 +962,7 @@ function App() {
       });
     } catch (error) {
       if (!active.signal.aborted) {
+        setTraceOutcome("Capture failed");
         setErrorAt("calibration");
         setError(error instanceof Error ? error.message : String(error));
       }
@@ -975,18 +979,35 @@ function App() {
   function recordTrace(seconds: number, db: number) {
     setTrace(points => [...points, { seconds, db }]);
   }
+  const [traceOutcome, setTraceOutcome] = createSignal("Ready");
   function LiveCaptureChart() {
     const sweep = () => method() === "sweep";
     const ticks = () => sweep() ? [sweepStartHz, 100, 1000, sweepEndHz] : [0, 1, 2, 3, probeSeconds];
     const x = (n: number) => sweep() ? Math.log(n / sweepStartHz) / Math.log(sweepEndHz / sweepStartHz) : n / probeSeconds;
-    const points = () => trace().map(p => (p.seconds / probeSeconds * 1000).toFixed(1) + "," + Math.max(0, Math.min(72, -p.db)).toFixed(1)).join(" ");
-    return <figure class="captureChart" aria-label="Live microphone input level across the test sound">
-      <figcaption><strong>Live input trace</strong><span>{task() === "calibration" ? calibrationStage() : task() === "sweep" ? busy() : trace().length ? "Last capture" : "Ready for measurement"}</span></figcaption>
-      <div class="captureGrid"><div class="captureScale"><span>0</span><span>−36</span><span>−72 dBFS</span></div>
-        <svg viewBox="0 0 1000 72" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0H1000 M0 36H1000 M0 72H1000" class="captureLines" />
-          <polyline points={points()} />
-        </svg>
+    const last = () => trace().at(-1);
+    const y = (db: number) => Math.max(0, Math.min(96, -db));
+    const points = createMemo(() => trace().map(p => (p.seconds / probeSeconds * 1000).toFixed(2) + "," + y(p.db).toFixed(2)).join(" "));
+    const live = () => task() === "calibration" || task() === "sweep";
+    const state = () => live() ? (task() === "calibration" ? calibrationStage() : busy()) : traceOutcome();
+    return <figure class="captureChart" aria-label="Microphone input level during the test sound">
+      <figcaption>
+        <div><strong>Microphone trace</strong><span role="status">{state()}</span></div>
+        <span class="traceValue" aria-label="Latest input level">{last()?.db.toFixed(1) ?? "—"} <small>dBFS RMS</small></span>
+      </figcaption>
+      <div class="captureGrid">
+        <div class="captureScale" aria-hidden="true"><For each={[0, -24, -48, -72, -96]}>{db =>
+          <span style={{ top: (-db / 96 * 100) + "%" }}>{db}</span>}</For></div>
+        <div class="captureScreen">
+          <svg viewBox="0 0 1000 96" preserveAspectRatio="none" aria-hidden="true">
+            <For each={ticks()}>{v => <line x1={x(v)*1000} x2={x(v)*1000} y1="0" y2="96" />}</For>
+            <For each={[0,24,48,72,96]}>{v => <line x1="0" x2="1000" y1={v} y2={v}/>}</For>
+            <Show when={last()}>{point => <>
+              <polygon points={trace()[0].seconds / probeSeconds * 1000 + ",96 " + points() + " " + point().seconds / probeSeconds * 1000 + ",96"} />
+              <polyline points={points()} />
+            </>}</Show>
+          </svg>
+          <Show when={last()}>{p => <i class="traceTip" style={{ left: (p().seconds / probeSeconds * 100) + "%", top: (y(p().db) / 96 * 100) + "%" }} />}</Show>
+        </div>
         <div class="captureTicks"><For each={ticks()}>{v => <span style={{ left: (100 * x(v)) + "%" }}>{sweep() ? formatLimitHz(v) : v + " s"}</span>}</For></div>
       </div>
     </figure>;
@@ -996,7 +1017,7 @@ function App() {
     setError("");
     setErrorAt("");
     setTask(kind);
-    if (kind === "sweep") setTrace([]);
+    if (kind === "sweep") { setTrace([]); setTraceOutcome("Recording"); }
     const key = checkKey();
     const active = new AbortController();
     controller = active;
@@ -1033,12 +1054,14 @@ function App() {
         } else if (kind === "verify") {
           setFollowup({ key, levels: result.levels });
         } else {
+          setTraceOutcome("Captured");
           acceptBaseline(result, method());
           next();
         }
       }
     } catch (e) {
       if (!active.signal.aborted) {
+        if (kind === "sweep") setTraceOutcome("Capture failed");
         setErrorAt(kind);
         setError(String(e instanceof Error ? e.message : e).split("\n")[0]);
       }
@@ -1465,12 +1488,13 @@ function App() {
           </section>
         </Show>
         <Show when={step() === 1 && !isDemo()}>
+          <div class="probePanel">
           <fieldset class="probes" disabled={!!busy()}>
             <legend>Test sound</legend>
             <For each={Object.entries(probes) as [Probe, (typeof probes)[Probe]][]}>
               {([id, probe]) => (
                 <label class="probe">
-                  <input type="radio" name="test-sound" value={id} checked={method() === id} onChange={() => { setMethod(id); setTrace([]); }} />
+                  <input type="radio" name="test-sound" value={id} checked={method() === id} onChange={() => { setMethod(id); setTrace([]); setTraceOutcome("Ready"); }} />
                   <span class="probeHead">
                     <strong>{probe.name}</strong>
                     <ProbeGlyph kind={id} />
@@ -1480,6 +1504,7 @@ function App() {
               )}
             </For>
           </fieldset>
+          </div>
           <p class="hint">Start at low volume. The test takes four seconds; stay quiet until it ends.</p>
           <Show when={saved()}>
             <p class="hint">Last measured {saved()?.date}.</p>
