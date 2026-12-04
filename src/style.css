@@ -2254,20 +2254,30 @@ dialog > p {
   .audition .abDot { display: none; }
 }
 .trackPick {
+  position: relative;
   grid-area: track;
   min-width: 0;
+}
+.trackPick label {
+  position: absolute;
+  inset: 5px auto auto 11px;
+  pointer-events: none;
+  color: #d7dfd9;
+  font: 600 10px/1.1 var(--mono);
+  letter-spacing: .05em;
+  text-transform: uppercase;
 }
 .trackPick select {
   display: block;
   width: 100%;
   min-width: 0;
   height: 44px;
-  padding: 0 34px 0 12px;
-  border-radius: 8px;
-  border: 0;
-  background: transparent
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E")
-    right 12px center / 12px no-repeat;
+  padding: 14px 28px 0 10px;
+  border-radius: 4px;
+  border: 1px solid #838c84;
+  background: #39413c
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23f3f5ed' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E")
+    right 8px center / 12px no-repeat;
   appearance: none;
   color: var(--scope-ink);
   font: inherit;
@@ -2276,7 +2286,8 @@ dialog > p {
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.trackPick select:hover, .player .fileButton:hover { background-color: #363b3d; }
+.trackPick select:hover { background-color: #444e47; border-color: #c4cdc5; }
+.player .fileButton:hover { background-color: #363b3d; }
 .trackPick option, .trackPick optgroup { background: #26292b; color: var(--scope-ink); }
 .player :focus-visible { outline: 2px solid #ffc28c; outline-offset: 2px; }
 .player .fileButton {
@@ -2867,7 +2878,29 @@ dialog > p {
   border-radius: 4px;
   box-shadow: inset 0 1px 0 #fff, 0 2px 0 #141714;
 }
-.play:active { transform: translateY(1px); }
+.audition {
+  --switch-face: linear-gradient(var(--panel), var(--panel-inset));
+  --switch-raised: inset 0 1px 0 color-mix(in srgb, white 22%, transparent), 0 2px 0 var(--line-strong);
+}
+.memorySlot button:enabled {
+  background: var(--switch-face);
+  box-shadow: var(--switch-raised);
+  border-radius: 4px;
+}
+.memorySlot button:enabled:hover { background: var(--panel); }
+.memorySlot .recallSetup[aria-pressed="true"] {
+  background: var(--scope-ink);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .2);
+}
+.ab::before {
+  background: var(--switch-face);
+  box-shadow: var(--switch-raised);
+}
+.play:enabled:active, .memorySlot button:enabled:active,
+.ab button:enabled:active, .tuneKey:not(:has(:disabled)):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .18);
+}
 .player .scrubRow {
   background: #1b211e;
   border-radius: 3px;

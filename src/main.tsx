@@ -1337,7 +1337,8 @@ function App() {
                 <kbd aria-hidden="true">Space</kbd>
               </button>
               <div class="trackPick">
-                <select aria-label="Track" aria-keyshortcuts="F Shift+F" onChange={(e) => selectTrack(e.currentTarget.value)}>
+                <label for="listening-track">Change track</label>
+                <select id="listening-track" aria-keyshortcuts="F Shift+F" onChange={(e) => selectTrack(e.currentTarget.value)}>
                   <Show when={fileName() && !track()}>
                     <option value="" selected>{fileName()}</option>
                   </Show>
