@@ -222,6 +222,7 @@ export function Curve(props: {
   return (
     <figure class="responsePlot" classList={{ corrected: !!props.applied }}>
       <div class="scopeHead">
+        <h2 class="scopeTitle">Room response</h2>
         <div class="legend" aria-label="Visible curves">
           <For each={traces()}>
             {(key) => (

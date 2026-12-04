@@ -4,13 +4,13 @@
 /* Spacing scale: 4 8 12 16 24 32 48. Radii: 6 controls, 10 panels. */
 :root {
   color-scheme: light;
-  --page: #f3f1eb;
-  --panel: #faf9f5;
-  --panel-inset: #eae7df;
+  --page: #ecece8;
+  --panel: #fafaf7;
+  --panel-inset: #e0e1dc;
   --ink: #191a1c;
   --muted: #565955;
-  --line: #dbd7ce;
-  --line-strong: #bfbab0;
+  --line: #d3d5ce;
+  --line-strong: #afb3ab;
   --accent: #1b1d1f;
   --on-accent: #f8f7f3;
   --signal: #b8420c;
@@ -2918,8 +2918,8 @@ dialog > p {
   border-color: var(--line-strong);
   box-shadow: inset 0 -2px 0 var(--line), 0 1px 2px rgb(0 0 0 / .1);
 }
-.scope .crtGlass {
-  --crt-bg: #171e1d;
+.scope .responsePlot {
+  --crt-bg: #181e20;
   --scope-ink: #f0f3e9;
   --scope-muted: #b7c4c0;
   --crt-grid: #36413f;
@@ -2930,8 +2930,11 @@ dialog > p {
   --checked: #64d9b8;
   --target: #d7dace;
   --on-accent: #19201e;
-  border-radius: 4px;
-  box-shadow: inset 0 2px 5px rgb(0 0 0 / .4);
+  --lcd-ink: var(--scope-ink);
+  --chassis-face: #303638;
+  --chassis-seam: #41494b;
+  background: var(--crt-bg);
+  color: var(--scope-ink);
 }
 @media (max-width: 430px) {
   .tuningDeck { padding-inline: 8px; }
@@ -3006,4 +3009,142 @@ dialog > p {
 @media (max-width: 720px) {
   .limitStrip { min-height: 44px; }
   .limitBank .limits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+
+/* Shared instrument finish. Color marks the transport and live data. */
+#root > header {
+  --ink: #f4f4ef;
+  --muted: #bec1bb;
+  --panel: #222629;
+  --panel-inset: #34393a;
+  --select-soft: #34393a;
+  --line-strong: #656965;
+  --accent: #e6e8df;
+  --on-accent: #1c2021;
+  --ok-soft: transparent;
+  --ok: #b8c2b9;
+  color: var(--ink);
+  background: #222629;
+  border-bottom-color: #16191a;
+}
+.brand { font-size: 20px; letter-spacing: -.04em; }
+.brand svg { color: #ff9760; }
+.stepNum { border-radius: 4px; }
+.top .active .stepNum { background: #e8e9df; color: #202425; }
+.top .stepper small { color: #b7bbb5; }
+.top :focus-visible { outline-color: #ffc19c; }
+
+main h1, main.wide h1 {
+  font-size: clamp(29px, 3vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -.04em;
+  font-weight: 610;
+}
+.sessionIntro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 16px; }
+.sessionTitle { flex-wrap: wrap; gap: 6px 14px; }
+.session { margin-bottom: 14px; }
+.meta { font-size: 12px; }
+.meta .badge { background: transparent; padding: 0; color: var(--muted); }
+.checks, .probes { background: var(--panel); border-radius: 5px; }
+.checks { border: 0; padding: 0 18px; }
+.checks li:last-child { border-bottom: 0; }
+.mark { border-radius: 4px; }
+.checkTitle, .setupTitle { font-weight: 640; }
+.probes { padding: 12px; }
+.probe { border-radius: 4px; }
+.probe:has(:checked) { background: var(--select-soft); }
+.player {
+  padding: 8px 12px;
+  border-radius: 6px 6px 0 0;
+  background: #292d2e;
+  border: 0;
+  box-shadow: inset 0 1px 0 #484d4e;
+}
+.play {
+  background: linear-gradient(#ffc294, #f8a571);
+  color: #262321;
+  --key-face: #f6aa79;
+  --key-edge: #ac704b;
+  --key-ink: #352c26;
+}
+.trackPick select { background-color: #363b3d; border-color: #707879; }
+.trackPick select:hover { background-color: #404648; }
+.trackPick label { color: #d3d7d4; }
+.player .scrubRow { background: #191d1f; }
+.player .time { color: #e4e6d9; font-variant-numeric: tabular-nums; }
+.audition {
+  margin-top: -8px;
+  padding: 9px 14px 12px;
+  color: var(--ink);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  --switch-face: var(--panel);
+  --switch-raised: inset 0 -1px 0 var(--line-strong), 0 1px 2px rgb(0 0 0 / .12);
+}
+.auditionStatus, .memoryHeading h2 { font-size: 13px; font-weight: 580; }
+.memoryHeading span, .tuneMeta { font-size: 12px; }
+.tuningDeck {
+  margin-top: -8px;
+  background: var(--panel);
+  border-radius: 0 0 6px 6px;
+  padding: 6px 14px 2px;
+}
+.tunePicker h2 { font-weight: 650; font-family: inherit; letter-spacing: .075em; }
+.tuneKey { padding: 5px 8px; }
+.tuneKey strong { font-weight: 610; }
+.tuneKey:has(:checked) {
+  background: var(--select);
+  border-color: var(--select);
+  color: var(--on-accent);
+  box-shadow: none;
+  --key-face: transparent;
+  --key-ink: var(--on-accent);
+  --key-edge: color-mix(in srgb, currentColor 32%, transparent);
+}
+.tuneKey:has(:checked) :is(strong, .shortcutChord) { color: inherit; }
+.tuneKey:has(:checked) .tuneMeta { color: var(--on-accent); }
+.bench kbd { border-bottom-width: 1.5px; border-radius: 3px; box-shadow: none; }
+.limitBank { border-color: var(--line); }
+.scope { border-radius: 6px; }
+.responsePlot { padding: 10px 14px 0; }
+.scopeHead { justify-content: flex-start; margin-bottom: 5px; }
+.scopeTitle { margin: 0 5px 0 0; font-size: 15px; font-weight: 620; }
+.scopeHead .readout { margin-inline-start: auto; }
+.scope .rangeNote { padding-block: 7px; }
+.scope .cue { background: var(--panel); border: 0; }
+@media (min-width: 721px) {
+  .tunePicker + .tunePicker { border-left: 1px solid var(--line); padding-left: 15px; }
+  .tuningDeck { column-gap: 16px; }
+}
+@media (max-width: 720px) {
+  .audition, .tuningDeck { padding-inline: 9px; }
+  .player { padding: 7px 8px; }
+  .scopeHead { gap: 2px 6px; }
+  .scopeHead .readout { margin-inline-start: 0; }
+  .scopeTitle { flex-basis: 100%; }
+  .responsePlot { padding-inline: 8px; }
+}
+
+.meterPanel {
+  --scope-ink: #edf0e7;
+  --scope-muted: #b0b8b2;
+  --vu-ink: var(--scope-ink);
+  --chassis-seam: #535b59;
+  --checked: #83c2a8;
+  --red: #fc9674;
+  --hot-ink: #ffa382;
+  margin-top: 16px;
+  padding: 14px 18px;
+  background: #222729;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.meterLabel .engraved { color: var(--scope-ink); font-weight: 600; line-height: 1.3; font-family: inherit; font-size: 15px; font-variant-caps: normal; text-transform: none; letter-spacing: 0; }
+.meterPanel .vuWindow { border: 0; border-radius: 3px; background: #191e20; }
+.meterPanel .vuDial { max-width: 325px; }
+@media (min-width: 580px) {
+  .meterPanel { display: grid; grid-template-columns: minmax(140px, .7fr) 1.3fr; gap: 18px; }
+  .meterHead { flex-direction: column; align-items: flex-start; margin: 0; padding-block: 4px; }
 }
