@@ -3136,7 +3136,10 @@ main h1, main.wide h1 {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), inset 0 -3px 0 var(--cap-skirt);
 }
 .audition .ab button:first-child { border-radius: 4px 0 0 4px; }
-.audition .ab button:last-child { border-radius: 0 4px 4px 0; border-left: 1px solid var(--cap-rim); }
+.audition .ab button:last-child {
+  border-radius: 0 4px 4px 0;
+  box-shadow: inset 1px 0 0 var(--cap-rim), inset 0 1px 0 rgb(255 255 255 / .45), inset 0 -3px 0 var(--cap-skirt);
+}
 .audition .ab button:focus-visible { z-index: 1; }
 .bench .tuneKey:has(:checked), .audition .ab button[aria-pressed="true"],
 .audition .memorySlot .recallSetup[aria-pressed="true"] {
