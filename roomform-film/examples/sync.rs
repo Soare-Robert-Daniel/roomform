@@ -76,14 +76,14 @@ impl Video for Study {
         let mut tracks = Vec::new();
         for (i, s) in SWEEPS.into_iter().enumerate() {
             let room = AudioTrack::new("sweep.wav", Second(s)..Second(s + 4.))
-                .peak(900., 12., 2.)
-                .gain_db(-4.)
+                .peak(900., 22., 1.15)
+                .gain_db(-14.)
                 .fade_in(0.06)
                 .fade_out(0.12);
             tracks.push(if i == 0 {
                 room
             } else {
-                room.peak(900., -10., 2.)
+                room.peak(900., -21., 1.15)
             });
         }
         let piano = |s: f32, n: f32, offset: f32| {
@@ -96,7 +96,7 @@ impl Video for Study {
         for (i, s) in PIANO.into_iter().enumerate() {
             let room = piano(s, 7., 8.).peak(480., 9., 1.6).peak(900., 9., 3.);
             tracks.push(if i == 0 {
-                room.peak(480., 6., 1.6).high_shelf(1500., -10.).gain_db(-11.6)
+                room.peak(480., 17., 3.).low_shelf(390., -24.).high_shelf(650., -24.).gain_db(-3.6)
             } else {
                 room.peak(461., -7.4, 1.99)
                     .peak(981., -9.4, 1.13)
@@ -135,13 +135,13 @@ impl Video for Study {
         } else if t < 28. {
             (
                 "PIANO   /   EXAGGERATED ROOM",
-                "Hear the chord crowd in?",
+                "Hear the hollow piano?",
                 "A taller trace means more of this pitch in the chord.",
             )
         } else {
             (
                 "PIANO   /   CORRECTED DEMO",
-                "Same notes. Softer emphasis.",
+                "Same notes. Full piano.",
                 "Compare the lower trace with the same moment above.",
             )
         };
