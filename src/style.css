@@ -2940,6 +2940,9 @@ dialog > p {
 .stepNum { border-radius: 4px; }
 .top .active .stepNum { background: #e8e9df; color: #202425; }
 .top .stepper small { color: #b7bbb5; }
+/* Locked steps stay readable in bright rooms; the filled number marks the current one. */
+.top .stepper button:disabled { opacity: 1; }
+.top .stepper button + button::before { background: #8b8f8a; }
 .top :focus-visible { outline-color: #ffc19c; }
 
 main h1, main.wide h1 {
