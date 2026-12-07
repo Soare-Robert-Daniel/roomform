@@ -3416,3 +3416,31 @@ main h1, main.wide h1 {
 @media (max-width: 720px) {
   .tuneUtilities > details > summary { min-height: 44px; align-content: center; }
 }
+
+.graphGuide {
+  border-top: 1px solid var(--crt-grid);
+  color: var(--scope-muted);
+  font-size: 0.9rem;
+}
+.graphGuide summary {
+  width: fit-content;
+  padding-block: 0.6rem;
+  color: var(--scope-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.graphGuideBody {
+  max-width: 76ch;
+  padding-bottom: 0.8rem;
+  line-height: 1.5;
+}
+.graphGuideBody p { margin: 0; }
+.graphGuideBody dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0.8rem 0;
+}
+.graphGuideBody dt, .graphGuideBody strong { color: var(--scope-ink); }
+.graphGuideBody dd { margin: 0; }
+.graphGuideBody .graphExample { margin-bottom: 0.5rem; }
