@@ -85,7 +85,7 @@ fn player(t: f32) -> Svgr<'static> {
       <g fill={LIME} stroke={INK} stroke-width="4">
         <circle cx="130" cy="248" r="32"/><circle cx="207" cy="198" r="32"/><circle cx="284" cy="148" r="32"/>
       </g>
-      {text(392,161,34,MUTED,"NOW PLAYING")}{text(386,254,82,PAPER,"Sneaky Snitch")}
+      {text(392,161,34,MUTED,"NOW PLAYING")}{text(386,254,66,PAPER,"Gymnopédie No. 1")}
       <rect x="72" y="393" width="1068" height="106" rx="19" fill={PANEL}/>
       <path d="M113 431h70m-70 23h70m-47-34v22m29 0v24" fill="none" stroke={LIME} stroke-width="6"/>
       {text(214,466,49,PAPER,"Equalizer")}{text(1066,465,52,MUTED,"›")}{touch(812,445,t-1.13)}</g>)

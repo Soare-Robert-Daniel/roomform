@@ -119,7 +119,7 @@ impl Act {
             Listen => audition::END,
             Purpose => settings::EXPLAIN,
             Export => 28.,
-            Settings => 2. * settings::TAKE,
+            Settings => settings::INTRO + 2. * settings::TAKE,
             Verdict => 8.,
         }
     }

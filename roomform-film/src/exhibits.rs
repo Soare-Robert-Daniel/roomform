@@ -79,12 +79,12 @@ fn room(t: f32) -> Svgr<'static> {
       <path d="M195 195q16-10 34 8l13 53 187-13 12-56q10-14 28-11l21 8-7 98-272 21-40-26-5-67q1-15 13-16Z" fill={RED} stroke={INK} stroke-width="9"/>
       <path d="M209 303l-5 27 16 1 11-27m221-22 8 24 12-2-2-24" fill={INK}/>
       <path d="M327 113l6 73m-108-38q7-15 28-17" stroke={INK} stroke-width="4" fill="none"/>
-      <path d="M565 171v197l-47 15m47-15 51 9" fill="none" stroke={INK} stroke-width="9"/>
-      <g transform={format!("rotate({arm} 565 171)")}>
-        <path d="M565 171L385 69" fill="none" stroke={INK} stroke-width="9"/>
-        <g transform="translate(375 67) rotate(25)"><rect x="-28" y="-11" width="91" height="26" rx="13" fill={LIME} stroke={INK} stroke-width="6"/><path d="M-15-6v15m7-15v15m7-15v15" fill="none" stroke={INK} stroke-width="3"/></g></g>
-      <circle cx="565" cy="171" r="11" fill={PAPER} stroke={INK} stroke-width="6"/>
-      <path d="M573 175q35 16 27 94t23 111q49 16 91-25l55-66" fill="none" stroke={INK} stroke-width="5"/>
+      <g transform={format!("translate(355 20) rotate({})",-9.+arm*0.4)}>
+        <rect width="68" height="122" rx="13" fill={INK}/>
+        <rect x="5" y="6" width="58" height="108" rx="9" fill={LIME}/>
+        <path d="M20 12h28m-29 54 7-14 8 25 8-35 7 20" fill="none" stroke={INK} stroke-width="4"/>
+        <circle cx="34" cy="118" r="2" fill={PAPER}/>
+      </g>
     </g>)
 }
 
@@ -156,7 +156,7 @@ pub fn measure(t: f32) -> Svgr<'static> {
     } else if t < 10. {
         (
             "Hear the tone rise.",
-            "The mic records it at your seat.",
+            "Your built-in mic records the sweep.",
         )
     } else {
         (

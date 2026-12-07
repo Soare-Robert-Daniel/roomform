@@ -51,8 +51,8 @@ pub fn insert<'a>(
         )
     } else {
         (
-            "Measure at your seat",
-            "Mic at ear height. Choose Rising tone.",
+            "Use your phone or laptop mic",
+            "Put it at ear height. Play the tone through your speakers.",
         )
     };
     let face = if modal {

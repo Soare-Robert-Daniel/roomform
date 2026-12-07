@@ -342,8 +342,8 @@ pub fn verdict(t: f32) -> Svgr<'static> {
           <path d="M0 -116h904l-32 142H-13Z" fill={RED}/>{label(22,0,126,INK,"Roomform")}
         </g>
         <g opacity={brand}>
-          {label(83,944,31,INK,"Sneaky Snitch  /  Kevin MacLeod")}
-          {label(83,989,30,INK,"CC BY 4.0  /  Excerpt and EQ edits")}
+          {label(83,944,31,INK,"Sneaky Snitch + Gymnopédie No. 1")}
+          {label(83,989,30,INK,"Kevin MacLeod  /  CC BY 4.0  /  Edited")}
         </g>
       </g>
     </g>)
