@@ -42,7 +42,7 @@ enum Act {
     Calibrate,
     SweepCheck,
     PianoCheck,
-    Settings,
+    Targets,
     Purpose,
     Export,
     Verdict,
@@ -58,7 +58,7 @@ impl Scene for Act {
             Calibrate => "Test the candidates",
             SweepCheck => "Hear the room resonance",
             PianoCheck => "Hear the piano ring",
-            Settings => "Two listening styles",
+            Targets => "Choose a listening target",
             Purpose => "Room correction and personal EQ",
             Export => "Take the settings home",
             Verdict => "The verdict",
@@ -68,7 +68,7 @@ impl Scene for Act {
         Duration::Seconds(self.seconds())
     }
     fn audio(&self) -> AudioMap<'_> {
-        if matches!(self, Settings) {
+        if matches!(self, Targets) {
             settings::audio()
         } else {
             AudioMap::none()
@@ -82,8 +82,8 @@ impl Scene for Act {
             Calibrate => &Measure,
             SweepCheck => &Calibrate,
             PianoCheck => &SweepCheck,
-            Settings => &PianoCheck,
-            Purpose => &Settings,
+            Targets => &PianoCheck,
+            Purpose => &Targets,
             Export => &Purpose,
             Verdict => &Export,
             Witness => &Charge,
@@ -123,7 +123,7 @@ impl Act {
             PianoCheck => listening_demo::DURATION - listening_demo::SWEEP_DURATION,
             Purpose => settings::EXPLAIN,
             Export => 28.,
-            Settings => 2. * settings::TAKE,
+            Targets => settings::DURATION,
             Verdict => 8.,
         }
     }
@@ -137,7 +137,7 @@ impl Act {
                 let offset = if matches!(self, PianoCheck) { listening_demo::SWEEP_DURATION } else { 0. };
                 svgr!(<g transform="scale(1.5)">{listening_demo::picture(t + offset)}</g>)
             }
-            Settings => settings::bench(t),
+            Targets => settings::bench(t),
             Purpose => settings::purpose(t),
             Export => phone::enter(t / 1.4),
             Verdict => trial::verdict(t * 0.875),
@@ -171,7 +171,7 @@ impl Video for RoomformFilmVideo {
             &Calibrate,
             &SweepCheck,
             &PianoCheck,
-            &Settings,
+            &Targets,
             &Purpose,
             &Export,
             &Verdict,
