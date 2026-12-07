@@ -111,7 +111,7 @@ pub fn opening(t: f32) -> Svgr<'static> {
         <rect width="460" height="99" fill={LIME} stroke={INK} stroke-width="8"/>{label(20,65,35,INK,"DISTURBING THE PEACE")}
       </g>
       <rect x="52" y="873" width="1185" height="144" rx="14" fill={LIME} stroke={INK} stroke-width="8"/>
-      {label(91,971,74,INK,"Listen for the little footsteps.")}
+      {label(91,971,74,INK,"What does your room add?")}
       <g opacity={ease(t,4.99,5.16)}>{single(t,1640.-680.*throw,403.+137.*throw-130.*(throw*std::f32::consts::PI).sin(),radius)}</g>
     </g>)
 }

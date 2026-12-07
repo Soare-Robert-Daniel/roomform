@@ -1,4 +1,3 @@
-mod audition;
 pub mod listening_demo;
 mod controls;
 mod exhibits;
@@ -42,7 +41,6 @@ enum Act {
     Measure,
     Calibrate,
     SweepCheck,
-    Listen,
     PianoCheck,
     Settings,
     Purpose,
@@ -60,7 +58,6 @@ impl Scene for Act {
             Calibrate => "Test the candidates",
             SweepCheck => "Hear the room resonance",
             PianoCheck => "Hear the piano ring",
-            Listen => "Follow the footsteps",
             Settings => "Two listening styles",
             Purpose => "Room correction and personal EQ",
             Export => "Take the settings home",
@@ -84,8 +81,7 @@ impl Scene for Act {
             Measure => &Witness,
             Calibrate => &Measure,
             SweepCheck => &Calibrate,
-            Listen => &SweepCheck,
-            PianoCheck => &Listen,
+            PianoCheck => &SweepCheck,
             Settings => &PianoCheck,
             Purpose => &Settings,
             Export => &Purpose,
@@ -93,15 +89,15 @@ impl Scene for Act {
             Witness => &Charge,
             Charge => return current,
         };
-        let span = if matches!(self, Listen) { 1.4 } else { 1.05 };
+        let span = if matches!(self, PianoCheck) { 1.4 } else { 1.05 };
         if t < span {
             let u = (t / span).clamp(0., 1.);
             let p = u * u * (3. - 2. * u);
             let old = previous.draw(previous.seconds() - 1. / 30., ctx);
             // The same recorder stays on the desk across both steps.
-            if matches!(self, Listen | Purpose | Witness) {
+            if matches!(self, PianoCheck | Purpose | Witness) {
                 // Expand from the recorder pen, record label or opening note.
-                let (x,y) = match self { Listen => (1360,640), Purpose => (1520,485), _ => (960,540) };
+                let (x,y) = match self { PianoCheck => (1360,640), Purpose => (1520,485), _ => (960,540) };
                 return svgr!(<g>{old}<defs><clipPath id="record-reveal"><circle cx={x} cy={y} r={2050.*p}/></clipPath></defs>
                     <g clip-path="url(#record-reveal)">{current}</g>
                     <circle cx={x} cy={y} r={2050.*p} fill="none" stroke="#F2C489" stroke-width={11.*(1.-p)}/>
@@ -119,30 +115,28 @@ impl Scene for Act {
 impl Act {
     fn seconds(&self) -> f32 {
         match self {
-            Charge => 4.,
-            Witness => 5.,
-            Measure => 9.,
-            Calibrate => 7.,
+            Charge => 6.,
+            Witness => 7.,
+            Measure => 11.,
+            Calibrate => 9.,
             SweepCheck => listening_demo::SWEEP_DURATION,
             PianoCheck => listening_demo::DURATION - listening_demo::SWEEP_DURATION,
-            Listen => audition::END,
             Purpose => settings::EXPLAIN,
             Export => 28.,
-            Settings => settings::INTRO + 2. * settings::TAKE,
+            Settings => 2. * settings::TAKE,
             Verdict => 8.,
         }
     }
     fn draw<'a>(&'a self, t: f32, ctx: &FFramesContext<'a, '_>) -> Svgr<'a> {
         match self {
-            Charge => trial::opening(t * 6. / 4.),
-            Witness => trial::room(t * 1.4),
-            Measure => controls::insert(exhibits::measure(t + 3.), t, false, ctx),
-            Calibrate => controls::insert(exhibits::calibrate(t * 12. / 7.), t * 12. / 7., true, ctx),
+            Charge => trial::opening(t),
+            Witness => trial::room(t),
+            Measure => controls::insert(exhibits::measure(t + 1.), (t - 2.).max(0.), false, ctx),
+            Calibrate => controls::insert(exhibits::calibrate(t * 12. / 9.), t * 12. / 9., true, ctx),
             SweepCheck | PianoCheck => {
                 let offset = if matches!(self, PianoCheck) { listening_demo::SWEEP_DURATION } else { 0. };
                 svgr!(<g transform="scale(1.5)">{listening_demo::picture(t + offset)}</g>)
             }
-            Listen => audition::listen(t),
             Settings => settings::bench(t),
             Purpose => settings::purpose(t),
             Export => phone::enter(t / 1.4),
@@ -176,7 +170,6 @@ impl Video for RoomformFilmVideo {
             &Measure,
             &Calibrate,
             &SweepCheck,
-            &Listen,
             &PianoCheck,
             &Settings,
             &Purpose,

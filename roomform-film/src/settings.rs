@@ -1,7 +1,6 @@
 use fframes::{AudioMap, Svgr, svgr};
 
 
-pub const INTRO: f32 = 5.;
 pub const TAKE: f32 = 9.;
 pub const SOURCE: f32 = 8.;
 
@@ -23,7 +22,7 @@ pub fn audio() -> AudioMap<'static> {
         .iter()
         .enumerate()
         .map(|(i, cuts)| {
-            let start = INTRO + i as f32 * TAKE;
+            let start = i as f32 * TAKE;
             let mut track = super::score::track("gymnopedie.mp3", start..start + TAKE, SOURCE, [-8.2, -0.7][i])
                 .fade_in(0.06)
                 .fade_out(0.06);
@@ -69,16 +68,6 @@ fn sleeve(second: bool, t: f32) -> Svgr<'static> {
 }
 
 pub fn bench(t: f32) -> Svgr<'static> {
-    if t < INTRO {
-        let keys = (0..12).map(|i| svgr!(<rect x={100+i*144} y="705" width="136" height="239" rx="8" fill={PAPER}/>)).collect::<Vec<_>>();
-        let sharps = [0,1,3,4,5,7,8,10,11].into_iter().map(|i| svgr!(<rect x={197+i*144} y="700" width="74" height="140" rx="5" fill={INK}/>)).collect::<Vec<_>>();
-        return svgr!(<g><rect width="1920" height="1080" fill={INK}/>
-          {line(94,147,50,"#F5BE81","NEXT   /   TRY TWO STYLES")}
-          {line(90,335,117,PAPER,"How much correction?")}
-          {line(95,503,66,PAPER,"Listen to how much of the ring each style leaves.")}
-          {keys}{sharps}</g>);
-    }
-    let t = t - INTRO;
     let progress = ((t - TAKE + 0.45) / 0.9).clamp(0., 1.);
     let slide = progress * progress * (3. - 2. * progress);
     svgr!(<g>{sleeve(false,t)}<g transform={format!("translate({} 0)",1920.*(1.-slide))}>{sleeve(true,t-TAKE)}</g></g>)

@@ -112,6 +112,35 @@ pub fn piano(offset: f32) -> Vec<AudioTrack<'static>> {
     }
     tracks
 }
+// Selected bass attacks and the eight-note melody, timed against the source
+// recording. Durations govern the visual cue, not the pianist's key releases.
+const GUIDE: &[(f32, u8)] = &[
+    (4.68, 43), (7.01, 38), (9.35, 43), (10.18, 78), (10.93, 81),
+    (11.74, 38), (11.74, 79), (12.50, 78), (13.30, 73), (14.05, 43),
+    (14.05, 71), (14.84, 73), (15.62, 74), (16.39, 38), (18.69, 43), (21.05, 38),
+];
+fn keyboard(source: f32) -> Svgr<'static> {
+    let white = |n: u8| !matches!(n % 12, 1 | 3 | 6 | 8 | 10);
+    let mut keys = Vec::new();
+    for naturals in [true, false] {
+        let mut whites = 0;
+        for pitch in 36..=83 {
+            let natural = white(pitch);
+            let edge = 66 + 41 * whites;
+            if natural { whites += 1; }
+            if natural != naturals { continue; }
+            let x = if natural { edge } else { edge - 13 };
+            let (w,h) = if natural { (40,90) } else { (26,55) };
+            let played = GUIDE.iter().any(|&(on,n)| n == pitch && (0.0..0.55).contains(&(source-on)));
+            let ahead = GUIDE.iter().any(|&(on,n)| n == pitch && (0.0..0.75).contains(&(on-source)));
+            let fill = if played { MINT } else if natural { PAPER } else { "#283234" };
+            keys.push(svgr!(<g><rect x={x} y="313" width={w} height={h} rx="3" fill={fill} stroke={INK} stroke-width="2"/>
+                {if played || ahead {svgr!(<circle cx={x+w/2} cy={313+h-12} r="5" fill={if played {INK} else {"#85918F"}}/>)} else {Svgr::empty()}}</g>));
+        }
+    }
+    svgr!(<g>{label(66,290,25,PAPER,"Pianist  /  follow the lit keys")}{keys}</g>)
+}
+
 pub fn picture(t: f32) -> Svgr<'static> {
     let sweep = t < 17.;
     let (tag, title, sub) = if t < 7. {
@@ -135,28 +164,32 @@ pub fn picture(t: f32) -> Svgr<'static> {
     } else if t < 21. {
         (
             "PIANO   /   GET YOUR EAR IN",
-            "Follow the low piano notes.",
-            "Watch the line rise as the low notes sound.",
+            "Picture playing these keys.",
+            "A gray dot cues the next note. The key lights as it sounds.",
         )
     } else if t < PIANO[1] {
         (
             "TAKE A   /   EXAGGERATED ROOM",
             "Hear the hollow piano?",
-            "Listen for the same hollow ring after each chord.",
+            "Listen for the hollow ring that covers the other notes.",
         )
     } else {
         (
             "TAKE B   /   CORRECTED DEMO",
             "Same notes. Full piano.",
-            "Compare the lower trace with the same moment above.",
+            "Same fingers, same timing. Can you follow the tune more easily?",
         )
     };
     let traces = if sweep {
         svgr!(<g>{trail(t,2.,4.,365,AMBER,"Room")}{trail(t,7.,4.,465,MINT,"Corrected")}{trail(t,12.,4.,565,MINT,"Check again")}</g>)
     } else if t < 21. {
-        trail(t, 17., 4., 450, MINT, "Piano")
+        svgr!(<g>{keyboard(4. + t - 17.)}{trail(t,17.,4.,555,MINT,"Ring in sound")}</g>)
     } else {
-        svgr!(<g>{trail(t,PIANO[0],PHRASE,410,AMBER,"Boxy room")}{trail(t,PIANO[1],PHRASE,545,MINT,"Corrected")}</g>)
+        let take = if t < PIANO[1] { 0 } else { 1 };
+        let start = PIANO[take];
+        svgr!(<g>{keyboard(8. + t - start)}
+          {label(66,462,25,PAPER,"Listener  /  how much of the hollow ring reaches your seat")}
+          {trail(t,start,PHRASE,574,if take == 0 {AMBER} else {MINT},if take == 0 {"Boxy room"} else {"Corrected"})}</g>)
     };
     svgr!(<g>
             <rect width="1280" height="720" fill={INK}/><rect width="1280" height="231" fill={PAPER}/>
