@@ -26,22 +26,16 @@ fn levels() -> &'static [f32] {
 }
 fn trail(t: f32, start: f32, len: f32, y: i32, color: &str, name: &str) -> Svgr<'static> {
     let elapsed = (t - start).clamp(0., len);
-    let count = (elapsed * 30.).floor() as usize;
+    let frames = (len * 30.) as usize;
     let left = 330.;
-    let dx = 844. / (len * 30.);
-    let mut path = format!("M{left} {y}");
-    for i in 0..count {
-        let v = levels()
-            .get((start * 30.) as usize + i)
-            .copied()
-            .unwrap_or(0.);
-        path.push_str(&format!(
-            " L{:.1} {:.1}",
-            left + i as f32 * dx,
-            y as f32 - 68. * v
-        ));
+    let dx = 844. / (frames - 1) as f32;
+    let mut outline = String::new();
+    for (i, v) in levels()[(start*30.) as usize..][..frames].iter().enumerate() {
+        outline.push_str(&format!("{} {:.1} {:.1}", if i==0 {"M"} else {"L"}, left+i as f32*dx, y as f32-68.*v));
     }
-    let head = left + count as f32 * dx;
+    let width = 844. * elapsed / len;
+    let head = left + width;
+    let clip = format!("played-{y}");
     let replay = if start == PIANO[0] {
         PIANO[1]
     } else if start == SWEEPS[1] {
@@ -61,8 +55,12 @@ fn trail(t: f32, start: f32, len: f32, y: i32, color: &str, name: &str) -> Svgr<
     };
     svgr!(<g>{label(68,y-14,35,PAPER,name)}
       <path d={format!("M330 {y}h844")} stroke="#566060" stroke-width="2"/>
-      <path d={format!("{path} L{head} {y} Z")} fill={color.to_owned()} opacity=".32"/>
-      <path d={path} fill="none" stroke={color.to_owned()} stroke-width="6" stroke-linejoin="round"/>{marker}
+      <defs><clipPath id={clip.clone()}><rect x="327" y={y-80} width={if width>0. {width+3.} else {0.}} height="90"/></clipPath></defs>
+      <path d={outline.clone()} fill="none" stroke="#828C8C" stroke-width="4" stroke-linejoin="round"/>
+      <g clip-path={format!("url(#{clip})")}>
+        <path d={format!("{outline} L1174 {y} H330 Z")} fill={color.to_owned()} opacity=".32"/>
+        <path d={outline} fill="none" stroke={color.to_owned()} stroke-width="6" stroke-linejoin="round"/>
+      </g>{marker}
       {if (start..start+len).contains(&t){svgr!(<path d={format!("M{head} {}v92",y-78)} stroke={PAPER} stroke-width="2"/>)}else{Svgr::empty()}}</g>)
 }
 struct Study;
@@ -98,7 +96,7 @@ impl Video for Study {
         for (i, s) in PIANO.into_iter().enumerate() {
             let room = piano(s, 7., 8.).peak(480., 9., 1.6).peak(900., 9., 3.);
             tracks.push(if i == 0 {
-                room.gain_db(-9.)
+                room.peak(480., 6., 1.6).high_shelf(1500., -10.).gain_db(-11.6)
             } else {
                 room.peak(461., -7.4, 1.99)
                     .peak(981., -9.4, 1.13)
@@ -114,7 +112,7 @@ impl Video for Study {
             (
                 "ROOM CHECK   /   SIMULATED",
                 "Hear the tone swell?",
-                "Watch the bump as the tone passes one pitch.",
+                "Gray shows what’s ahead. Color follows the tone.",
             )
         } else if t < 12. {
             (
@@ -136,13 +134,13 @@ impl Video for Study {
             )
         } else if t < 28. {
             (
-                "PIANO   /   ORIGINAL",
+                "PIANO   /   EXAGGERATED ROOM",
                 "Hear the chord crowd in?",
                 "A taller trace means more of this pitch in the chord.",
             )
         } else {
             (
-                "PIANO   /   AUTO MATCH",
+                "PIANO   /   CORRECTED DEMO",
                 "Same notes. Softer emphasis.",
                 "Compare the lower trace with the same moment above.",
             )
@@ -152,7 +150,7 @@ impl Video for Study {
         } else if t < 21. {
             trail(t, 17., 4., 450, MINT, "Piano")
         } else {
-            svgr!(<g>{trail(t,21.,7.,410,AMBER,"Original")}{trail(t,28.,7.,545,MINT,"Auto match")}</g>)
+            svgr!(<g>{trail(t,21.,7.,410,AMBER,"Boxy room")}{trail(t,28.,7.,545,MINT,"Corrected")}</g>)
         };
         svgr!(<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720">
             <rect width="1280" height="720" fill={INK}/><rect width="1280" height="231" fill={PAPER}/>
