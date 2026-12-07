@@ -36,8 +36,7 @@ pub fn music() -> AudioMap<'static> {
         cue(17. ..23.2, 17., -24.).fade_in(1.0).fade_out(1.4),
         AudioTrack::new("sweep.wav", Second(18.)..Second(22.)).gain_db(-5.).fade_in(0.15).fade_out(0.36),
         cue(21.8..SWEEP_START + 1.5, 21.8, -3.).fade_in(1.8).fade_out(0.55),
-        corrected(PURPOSE_START..PURPOSE_START + 6.15).fade_in(0.55).fade_out(0.30),
-        corrected(PURPOSE_START + 5.85..PHONE_START).low_shelf(180., 3.).fade_in(0.30).fade_out(0.18),
+        corrected(PURPOSE_START..PHONE_START).fade_in(0.55).fade_out(0.18),
         phone(PHONE_START..phone_switch, -9.).fade_in(0.08),
         phone(phone_switch..PHONE_START + 36., -1.)
             .peak(461., -7.4, 1.99).peak(981., -9.4, 1.13).fade_out(1.75),

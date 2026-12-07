@@ -59,7 +59,7 @@ impl Scene for Act {
             SweepCheck => "Hear the room resonance",
             PianoCheck => "Hear the piano ring",
             Targets => "Choose a listening target",
-            Purpose => "Room correction and personal EQ",
+            Purpose => "Apply the filters once",
             Export => "Take the settings home",
             Verdict => "The verdict",
         }
@@ -138,7 +138,7 @@ impl Act {
                 svgr!(<g transform="scale(1.5)">{listening_demo::picture(t + offset)}</g>)
             }
             Targets => settings::bench(t),
-            Purpose => settings::purpose(t),
+            Purpose => settings::purpose(),
             Export => phone::enter(t / 1.4),
             Verdict => trial::verdict(t * 0.875),
         }

@@ -179,8 +179,8 @@ pub fn calibrate(t: f32) -> Svgr<'static> {
         )
     } else {
         (
-            "Does it work twice?",
-            "Roomform plays the tone again to check.",
+            "Check the loud spot again.",
+            "The pitch should rise smoothly at an even volume.",
         )
     };
     let trace = [

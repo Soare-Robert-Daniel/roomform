@@ -146,20 +146,20 @@ pub fn picture(t: f32) -> Svgr<'static> {
     let (tag, title, sub) = if t < 7. {
         (
             "ROOM CHECK   /   SIMULATED",
-            "Hear the tone swell?",
-            "Gray shows what’s ahead. Color follows the tone.",
+            "Listen for one loud spot.",
+            "The pitch climbs. One note gets louder, then quieter.",
         )
     } else if t < 12. {
         (
             "ROOM CHECK   /   CORRECTION ON",
-            "The swell gets smaller.",
-            "Same rising tone. Same playback setting.",
+            "Same climb. Steadier volume.",
+            "Listen where the first sweep jumped in volume.",
         )
     } else if sweep {
         (
             "ROOM CHECK   /   REPEAT",
-            "Does it work twice?",
-            "Listen again. The last two traces should match.",
+            "Does the loud spot return?",
+            "The pitch should keep rising smoothly at an even volume.",
         )
     } else if t < 21. {
         (
@@ -181,7 +181,7 @@ pub fn picture(t: f32) -> Svgr<'static> {
         )
     };
     let traces = if sweep {
-        svgr!(<g>{trail(t,2.,4.,365,AMBER,"Room")}{trail(t,7.,4.,465,MINT,"Corrected")}{trail(t,12.,4.,565,MINT,"Check again")}</g>)
+        svgr!(<g><path d="M812 279V568" stroke="#65716F" stroke-dasharray="4 8" stroke-width="2"/>{label(827,281,24,PAPER,"Loud spot in the first sweep")}{trail(t,2.,4.,365,AMBER,"Room")}{trail(t,7.,4.,465,MINT,"Corrected")}{trail(t,12.,4.,565,MINT,"Check again")}</g>)
     } else if t < 21. {
         svgr!(<g>{keyboard(4. + t - 17.)}{trail(t,17.,4.,555,MINT,"Ring in sound")}</g>)
     } else {
