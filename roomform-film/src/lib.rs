@@ -1,4 +1,5 @@
 mod audition;
+pub mod listening_demo;
 mod controls;
 mod exhibits;
 mod phone;
@@ -40,7 +41,9 @@ enum Act {
     Witness,
     Measure,
     Calibrate,
+    SweepCheck,
     Listen,
+    PianoCheck,
     Settings,
     Purpose,
     Export,
@@ -55,6 +58,8 @@ impl Scene for Act {
             Witness => "The witness",
             Measure => "Take a measurement",
             Calibrate => "Test the candidates",
+            SweepCheck => "Hear the room resonance",
+            PianoCheck => "Hear the piano ring",
             Listen => "Follow the footsteps",
             Settings => "Two listening styles",
             Purpose => "Room correction and personal EQ",
@@ -78,8 +83,10 @@ impl Scene for Act {
         let previous = match self {
             Measure => &Witness,
             Calibrate => &Measure,
-            Listen => &Calibrate,
-            Settings => &Listen,
+            SweepCheck => &Calibrate,
+            Listen => &SweepCheck,
+            PianoCheck => &Listen,
+            Settings => &PianoCheck,
             Purpose => &Settings,
             Export => &Purpose,
             Verdict => &Export,
@@ -116,6 +123,8 @@ impl Act {
             Witness => 5.,
             Measure => 9.,
             Calibrate => 7.,
+            SweepCheck => listening_demo::SWEEP_DURATION,
+            PianoCheck => listening_demo::DURATION - listening_demo::SWEEP_DURATION,
             Listen => audition::END,
             Purpose => settings::EXPLAIN,
             Export => 28.,
@@ -129,6 +138,10 @@ impl Act {
             Witness => trial::room(t * 1.4),
             Measure => controls::insert(exhibits::measure(t + 3.), t, false, ctx),
             Calibrate => controls::insert(exhibits::calibrate(t * 12. / 7.), t * 12. / 7., true, ctx),
+            SweepCheck | PianoCheck => {
+                let offset = if matches!(self, PianoCheck) { listening_demo::SWEEP_DURATION } else { 0. };
+                svgr!(<g transform="scale(1.5)">{listening_demo::picture(t + offset)}</g>)
+            }
             Listen => audition::listen(t),
             Settings => settings::bench(t),
             Purpose => settings::purpose(t),
@@ -162,7 +175,9 @@ impl Video for RoomformFilmVideo {
             &Witness,
             &Measure,
             &Calibrate,
+            &SweepCheck,
             &Listen,
+            &PianoCheck,
             &Settings,
             &Purpose,
             &Export,

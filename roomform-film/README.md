@@ -1,6 +1,6 @@
 # The People vs the Room
 
-A 2-minute 4-second hackathon film about measuring a listening seat, trying corrections and entering the chosen settings in a player. Roomform’s measurement controls and calibration dialog appear in close-up. The room and phone are illustrations. The fitting example uses Roomform’s optimizer on a simulated room.
+A 2-minute 52-second hackathon film about measuring a listening seat, trying corrections and entering the chosen settings in a player. Roomform’s measurement controls and calibration dialog appear in close-up. The room and phone are illustrations. The fitting example uses Roomform’s optimizer on a simulated room.
 
 ## Screening cues
 
@@ -8,10 +8,12 @@ A 2-minute 4-second hackathon film about measuring a listening seat, trying corr
 | --- | --- |
 | 0:00–0:09 | A plucked tune changes color in the illustrated room. Follow its direct and reflected paths to the sofa. |
 | 0:09–0:25 | Place a phone or laptop’s built-in mic at ear height, measure with a rising tone and see how Auto calibrate compares candidates. |
-| 0:25–0:45 | Follow the footsteps. The same phrase plays with a simulated 430 Hz room resonance and with it removed. |
-| 0:45–1:11 | Hear eight seconds of Satie’s piano before comparing Light touch (3) and Auto match (1). Both styles use the same nine-second phrase, listening target and simulated room. Two record sleeves identify the listening passes. |
-| 1:11–1:29 | WiiM offers separate RoomFit and EQ controls. Hear a bass lift over the corrected piano, then see how one player EQ can instead apply Roomform’s filters. [WiiM’s explanation](https://faq.wiimhome.com/en/support/solutions/articles/72000642022). |
-| 1:29–2:04 | Enter the filters on a phone, turn EQ on and return to the music. |
+| 0:25–0:42 | Hear three simulated sweeps. The gray outlines preview the level of each tone. Color follows the audio. |
+| 0:42–1:02 | Follow the footsteps through two takes of the same plucked phrase. |
+| 1:02–1:35 | Get familiar with Satie's piano, then hear two 14-second passes. The first deliberately exaggerates the hollow ring. The traces show the share of audio energy near 480 Hz. |
+| 1:35–1:58 | Compare Light touch (3) and Auto match (1) on the same nine-second phrase and modeled room. |
+| 1:58–2:16 | Hear a personal bass lift on top of correction, then see how one player EQ can apply Roomform's filters. |
+| 2:16–2:52 | Enter frequency, gain and Q on a phone, turn EQ on and return to the music. |
 
 ## Filter bench
 

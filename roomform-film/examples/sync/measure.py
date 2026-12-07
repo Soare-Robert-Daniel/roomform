@@ -20,7 +20,7 @@ reference = max(mix[:17*30])
 levels = [r/reference if i < 17*30 else (band[i]/max(r,0.001))**2
           for i,r in enumerate(mix)]
 out = pathlib.Path(__file__).with_name("levels.csv")
-out.write_text("".join(f"{min(1,x):.5f}\n" for x in levels[:1080]))
-for start,secs in [(2,4),(7,4),(12,4),(21,7),(28,7)]:
+out.write_text("".join(f"{min(1,x):.5f}\n" for x in levels[:1500]))
+for start,secs in [(2,4),(7,4),(12,4),(21,14),(35,14)]:
     excerpt = levels[start*30:(start+secs)*30]
     print(start, round(max(excerpt),3), round(sum(excerpt)/len(excerpt),3))

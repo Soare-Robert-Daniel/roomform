@@ -1,9 +1,9 @@
 use fframes::{AudioMap, Svgr, svgr};
 
 
-pub const INTRO: f32 = 8.;
+pub const INTRO: f32 = 5.;
 pub const TAKE: f32 = 9.;
-pub const SOURCE: f32 = INTRO;
+pub const SOURCE: f32 = 8.;
 
 type Bell = (f32, f32, f32); // frequency, gain, Q
 const ROOM: &[Bell] = &[(480., 9., 1.6), (900., 9., 3.)];
@@ -73,9 +73,9 @@ pub fn bench(t: f32) -> Svgr<'static> {
         let keys = (0..12).map(|i| svgr!(<rect x={100+i*144} y="705" width="136" height="239" rx="8" fill={PAPER}/>)).collect::<Vec<_>>();
         let sharps = [0,1,3,4,5,7,8,10,11].into_iter().map(|i| svgr!(<rect x={197+i*144} y="700" width="74" height="140" rx="5" fill={INK}/>)).collect::<Vec<_>>();
         return svgr!(<g><rect width="1920" height="1080" fill={INK}/>
-          {line(94,147,50,"#F5BE81","SECOND RECORDING   /   SATIE")}
-          {line(90,335,117,PAPER,"Gymnopédie No. 1")}
-          {line(95,503,66,PAPER,"Hear the low note, then the soft chord.")}
+          {line(94,147,50,"#F5BE81","NEXT   /   TRY TWO STYLES")}
+          {line(90,335,117,PAPER,"How much correction?")}
+          {line(95,503,66,PAPER,"Listen to how much of the ring each style leaves.")}
           {keys}{sharps}</g>);
     }
     let t = t - INTRO;
