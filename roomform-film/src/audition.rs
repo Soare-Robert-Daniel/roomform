@@ -7,7 +7,7 @@ const INK: &str = "#201B26";
 
 pub fn listen(t: f32) -> Svgr<'static> {
         let (headline, first, second, accent) = if t < BAR_PAIR {
-            ("Listen for", "the little", "footsteps.", "#F5BC70")
+            ("Each step", "marks a pluck", "on the strings.", "#F5BC70")
         } else if t < 2. * BAR_PAIR {
             ("TAKE A", "Room sound.", "Follow each pluck.", "#F5BC70")
         } else if t < 3. * BAR_PAIR {
@@ -17,12 +17,17 @@ pub fn listen(t: f32) -> Svgr<'static> {
         };
         // Restart the projected walk with the repeated musical phrase.
         let local = if t < BAR_PAIR { t } else if t < 2. * BAR_PAIR { t - BAR_PAIR } else { t - 2. * BAR_PAIR };
-        let beat = 60. / 87.;
+        // Accented string attacks measured in the opening and the repeated excerpt.
+        let attacks = if t < BAR_PAIR {
+            [0.085, 0.595, 1.430, 2.100, 2.775, 3.485, 4.190, 4.845]
+        } else {
+            [0.070, 0.780, 1.420, 2.090, 2.780, 3.585, 4.185, 4.835]
+        };
         let prints = (0..8).map(|i| {
-            let age = local - i as f32 * beat;
-            let alpha = if age < 0. { 0. } else { (age / 0.09).min(1.) * (1. - 0.6 * (age / 1.5).min(1.)) };
-            let x = 660 + 70 * i + if i % 2 == 0 { 14 } else { -14 };
-            let y = 538 - 52 * i + if i % 2 == 0 { 19 } else { -19 };
+            let age = local - attacks[i];
+            let alpha = if age < 0. { 0. } else { (age / 0.025).min(1.) * (1. - 0.6 * (age / 1.5).min(1.)) };
+            let x = 660 + 70 * i as i32 + if i % 2 == 0 { 14 } else { -14 };
+            let y = 538 - 52 * i as i32 + if i % 2 == 0 { 19 } else { -19 };
             let rotation = if i % 2 == 0 { 42 } else { 60 };
             svgr!(<g transform={format!("translate({x} {y}) rotate({rotation})")} opacity={alpha}>
                 <path d="M-15 -7 C-26 -45 -13 -57 2 -56 C25 -55 24 -29 14 -6 Q0 2 -15 -7Z" fill={INK}/>

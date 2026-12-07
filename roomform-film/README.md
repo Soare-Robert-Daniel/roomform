@@ -1,6 +1,6 @@
 # The People vs the Room
 
-A 1-minute 43-second hackathon film about measuring a listening seat, trying corrections and entering the chosen settings in a player. Roomform’s measurement controls and calibration dialog appear in close-up. The room and phone are illustrations. The fitting example uses Roomform’s optimizer on a simulated room.
+A 1-minute 55-second hackathon film about measuring a listening seat, trying corrections and entering the chosen settings in a player. Roomform’s measurement controls and calibration dialog appear in close-up. The room and phone are illustrations. The fitting example uses Roomform’s optimizer on a simulated room.
 
 ## Screening cues
 
@@ -9,8 +9,9 @@ A 1-minute 43-second hackathon film about measuring a listening seat, trying cor
 | 0:00–0:09 | A plucked tune changes color in the illustrated room. Follow its direct and reflected paths to the sofa. |
 | 0:09–0:25 | Place the microphone, measure with a rising tone and see how Auto calibrate compares candidates. |
 | 0:25–0:45 | Follow the footsteps. The same phrase plays with a simulated 430 Hz room resonance and with it removed. |
-| 0:45–1:07 | Try Light touch (3), then Auto match (1). Both styles use the same four bars, listening target and simulated room. The selected key, curve, cut depth and width change together. |
-| 1:07–1:43 | Enter the filters on a phone, turn EQ on and return to the music. |
+| 0:45–1:07 | Try Light touch (3), then Auto match (1). Both styles use the same four bars, listening target and simulated room. Two record sleeves identify the listening passes. |
+| 1:07–1:19 | Room correction aims for a measured target. Hear an optional personal bass lift over the correction. |
+| 1:19–1:55 | Enter the filters on a phone, turn EQ on and return to the music. |
 
 ## Filter bench
 

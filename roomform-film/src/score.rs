@@ -4,7 +4,8 @@ use std::ops::Range;
 pub const SONG: &str = "sneaky-snitch.mp3";
 pub const LISTEN_START: f32 = 25.;
 pub const SETTINGS_START: f32 = LISTEN_START + super::audition::END;
-const PHONE_START: f32 = SETTINGS_START + 2. * super::settings::TAKE;
+const PURPOSE_START: f32 = SETTINGS_START + 2. * super::settings::TAKE;
+const PHONE_START: f32 = PURPOSE_START + super::settings::EXPLAIN;
 
 pub fn cue(range: Range<f32>, offset: f32, gain: f32) -> AudioTrack<'static> {
     AudioTrack::new(SONG, Second(range.start)..Second(range.end))
@@ -14,7 +15,12 @@ pub fn cue(range: Range<f32>, offset: f32, gain: f32) -> AudioTrack<'static> {
 pub fn music() -> AudioMap<'static> {
     let pair = super::audition::BAR_PAIR;
     let phone_switch = PHONE_START + 17.45 * 1.4;
-    let phone_source = super::settings::SOURCE + super::settings::TAKE;
+    let concept_source = super::settings::SOURCE + super::settings::TAKE;
+    let phone_source = concept_source + super::settings::EXPLAIN;
+    let corrected = |range: Range<f32>| {
+        let offset = concept_source + range.start - PURPOSE_START;
+        cue(range, offset, -1.).peak(480., 9., 1.6).peak(900., 9., 3.).peak(461., -7.4, 1.99).peak(981., -9.4, 1.13)
+    };
     let phone = |range: Range<f32>, gain| {
         let offset = phone_source + range.start - PHONE_START;
         cue(range, offset, gain).peak(480., 9., 1.6).peak(900., 9., 3.)
@@ -29,6 +35,8 @@ pub fn music() -> AudioMap<'static> {
         cue(LISTEN_START..LISTEN_START + pair, 0., -1.6),
         cue(LISTEN_START + pair..LISTEN_START + 2. * pair, pair, -4.9).peak(430., 10., 1.),
         cue(LISTEN_START + 2. * pair..SETTINGS_START, pair, -1.6).fade_out(0.55),
+        corrected(PURPOSE_START..PURPOSE_START + 6.15).fade_out(0.30),
+        corrected(PURPOSE_START + 5.85..PHONE_START).low_shelf(180., 3.).fade_in(0.30).fade_out(0.18),
         phone(PHONE_START..phone_switch, -5.).fade_in(0.08),
         phone(phone_switch..PHONE_START + 36., -2.5)
             .peak(461., -7.4, 1.99).peak(981., -9.4, 1.13).fade_out(1.75),

@@ -42,6 +42,7 @@ enum Act {
     Calibrate,
     Listen,
     Settings,
+    Purpose,
     Export,
     Verdict,
 }
@@ -55,7 +56,8 @@ impl Scene for Act {
             Measure => "Take a measurement",
             Calibrate => "Test the candidates",
             Listen => "Follow the footsteps",
-            Settings => "The filter bench",
+            Settings => "Two listening styles",
+            Purpose => "Room correction and personal EQ",
             Export => "Take the settings home",
             Verdict => "The verdict",
         }
@@ -78,16 +80,26 @@ impl Scene for Act {
             Calibrate => &Measure,
             Listen => &Calibrate,
             Settings => &Listen,
-            Export => &Settings,
+            Purpose => &Settings,
+            Export => &Purpose,
             Verdict => &Export,
-            Charge | Witness => return current,
+            Witness => &Charge,
+            Charge => return current,
         };
-        let span = if matches!(self, Settings) { 0.7 } else { 0.4 };
+        let span = if matches!(self, Listen) { 1.4 } else { 1.05 };
         if t < span {
             let u = (t / span).clamp(0., 1.);
             let p = u * u * (3. - 2. * u);
             let old = previous.draw(previous.seconds() - 1. / 30., ctx);
             // The same recorder stays on the desk across both steps.
+            if matches!(self, Listen | Purpose | Witness) {
+                // Expand from the recorder pen, record label or opening note.
+                let (x,y) = match self { Listen => (1360,640), Purpose => (1520,485), _ => (960,540) };
+                return svgr!(<g>{old}<defs><clipPath id="record-reveal"><circle cx={x} cy={y} r={2050.*p}/></clipPath></defs>
+                    <g clip-path="url(#record-reveal)">{current}</g>
+                    <circle cx={x} cy={y} r={2050.*p} fill="none" stroke="#F2C489" stroke-width={11.*(1.-p)}/>
+                </g>);
+            }
             if matches!(self, Calibrate | Verdict) {
                 return svgr!(<g>{old}<g opacity={p}>{current}</g></g>);
             }
@@ -105,6 +117,7 @@ impl Act {
             Measure => 9.,
             Calibrate => 7.,
             Listen => audition::END,
+            Purpose => settings::EXPLAIN,
             Export => 28.,
             Settings => 2. * settings::TAKE,
             Verdict => 8.,
@@ -118,6 +131,7 @@ impl Act {
             Calibrate => controls::insert(exhibits::calibrate(t * 12. / 7.), t * 12. / 7., true, ctx),
             Listen => audition::listen(t),
             Settings => settings::bench(t),
+            Purpose => settings::purpose(t),
             Export => phone::enter(t / 1.4),
             Verdict => trial::verdict(t * 0.875),
         }
@@ -150,6 +164,7 @@ impl Video for RoomformFilmVideo {
             &Calibrate,
             &Listen,
             &Settings,
+            &Purpose,
             &Export,
             &Verdict,
         ])
