@@ -1,6 +1,6 @@
 # The People vs the Room
 
-A 2-minute 25-second hackathon film about measuring a listening seat, trying corrections and entering the chosen settings in a player. Roomform’s measurement controls and calibration dialog appear in close-up. The room and phone are illustrations. The fitting example uses Roomform’s optimizer on a simulated room.
+A 2-minute 47-second hackathon film about measuring a listening seat, trying corrections and entering the chosen settings in a player. Roomform’s measurement controls and calibration dialog appear in close-up. The room and phone are illustrations. The fitting example uses Roomform’s optimizer on a simulated room.
 
 ## Screening cues
 
@@ -9,10 +9,11 @@ A 2-minute 25-second hackathon film about measuring a listening seat, trying cor
 | 0:00–0:13 | A plucked tune changes color in the illustrated room. Follow its direct and reflected paths to the sofa. |
 | 0:13–0:33 | Place a phone or laptop’s built-in mic at ear height, measure with a rising tone and see how Auto calibrate compares candidates. |
 | 0:33–0:50 | Hear three simulated sweeps. The gray outlines preview the level of each tone. Color follows the audio. |
-| 0:50–1:23 | A gray dot previews a selected piano note. The same bass and melody keys light in both 14-second takes. The trace below measures energy near 480 Hz as a share of the sound at the seat. The boxy take deliberately exaggerates that ring. |
-| 1:23–1:43 | Hear the same ten seconds of Fiddles McGinty first with Even balance, then with Gentler high notes. Listen for the edge of the fiddle. |
-| 1:43–1:49 | Apply the filters once in the player. |
-| 1:49–2:25 | Enter frequency, gain and Q on a phone, turn EQ on and return to the music. |
+| 0:50–1:12 | Read the room response chart, then zoom into 80 Hz to compare the target, measurement and estimated correction. |
+| 1:12–1:45 | A gray dot previews a selected piano note. The same bass and melody keys light in both 14-second takes. The trace below measures energy near 480 Hz as a share of the sound at the seat. The boxy take deliberately exaggerates that ring. |
+| 1:45–2:05 | Hear the same ten seconds of Fiddles McGinty first with Even balance, then with Gentler high notes. Listen for the edge of the fiddle. |
+| 2:05–2:11 | Apply the filters once in the player. |
+| 2:11–2:47 | Enter frequency, gain and Q on a phone, turn EQ on and return to the music. |
 
 ## Filter bench
 

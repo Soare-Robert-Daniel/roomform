@@ -1,5 +1,6 @@
 pub mod listening_demo;
 mod controls;
+mod graph_guide;
 mod exhibits;
 mod phone;
 mod score;
@@ -41,6 +42,7 @@ enum Act {
     Measure,
     Calibrate,
     SweepCheck,
+    GraphGuide,
     PianoCheck,
     Targets,
     Purpose,
@@ -57,6 +59,7 @@ impl Scene for Act {
             Measure => "Take a measurement",
             Calibrate => "Test the candidates",
             SweepCheck => "Hear the room resonance",
+            GraphGuide => "Read the room response graph",
             PianoCheck => "Hear the piano ring",
             Targets => "Choose a listening target",
             Purpose => "Apply the filters once",
@@ -81,7 +84,8 @@ impl Scene for Act {
             Measure => &Witness,
             Calibrate => &Measure,
             SweepCheck => &Calibrate,
-            PianoCheck => &SweepCheck,
+            GraphGuide => &SweepCheck,
+            PianoCheck => &GraphGuide,
             Targets => &PianoCheck,
             Purpose => &Targets,
             Export => &Purpose,
@@ -120,6 +124,7 @@ impl Act {
             Measure => 11.,
             Calibrate => 9.,
             SweepCheck => listening_demo::SWEEP_DURATION,
+            GraphGuide => graph_guide::LENGTH,
             PianoCheck => listening_demo::DURATION - listening_demo::SWEEP_DURATION,
             Purpose => settings::EXPLAIN,
             Export => 28.,
@@ -137,6 +142,7 @@ impl Act {
                 let offset = if matches!(self, PianoCheck) { listening_demo::SWEEP_DURATION } else { 0. };
                 svgr!(<g transform="scale(1.5)">{listening_demo::picture(t + offset)}</g>)
             }
+            GraphGuide => graph_guide::draw(t, ctx),
             Targets => settings::bench(t),
             Purpose => settings::purpose(),
             Export => phone::enter(t / 1.4),
@@ -170,6 +176,7 @@ impl Video for RoomformFilmVideo {
             &Measure,
             &Calibrate,
             &SweepCheck,
+            &GraphGuide,
             &PianoCheck,
             &Targets,
             &Purpose,

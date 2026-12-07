@@ -3,7 +3,8 @@ use std::ops::Range;
 
 pub const SONG: &str = "sneaky-snitch.mp3";
 const SWEEP_START: f32 = 33.;
-const PIANO_START: f32 = SWEEP_START + super::listening_demo::SWEEP_DURATION;
+const GRAPH_START: f32 = SWEEP_START + super::listening_demo::SWEEP_DURATION;
+const PIANO_START: f32 = GRAPH_START + super::graph_guide::LENGTH;
 pub const SETTINGS_START: f32 = PIANO_START + super::listening_demo::DURATION - super::listening_demo::SWEEP_DURATION;
 const PURPOSE_START: f32 = SETTINGS_START + super::settings::DURATION;
 const PHONE_START: f32 = PURPOSE_START + super::settings::EXPLAIN;
@@ -36,6 +37,7 @@ pub fn music() -> AudioMap<'static> {
         cue(17. ..23.2, 17., -24.).fade_in(1.0).fade_out(1.4),
         AudioTrack::new("sweep.wav", Second(18.)..Second(22.)).gain_db(-5.).fade_in(0.15).fade_out(0.36),
         cue(21.8..SWEEP_START + 1.5, 21.8, -3.).fade_in(1.8).fade_out(0.55),
+        cue(GRAPH_START..PIANO_START, 34., -12.).fade_in(0.7).fade_out(1.0),
         corrected(PURPOSE_START..PHONE_START).fade_in(0.55).fade_out(0.18),
         phone(PHONE_START..phone_switch, -9.).fade_in(0.08),
         phone(phone_switch..PHONE_START + 36., -1.)
