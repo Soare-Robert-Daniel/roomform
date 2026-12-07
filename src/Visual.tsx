@@ -168,15 +168,6 @@ export function Curve(props: {
     const i = Math.round(((px - left) / (width() - left - right)) * 80);
     setHover(i < 0 || i > 80 ? null : i);
   };
-  // Use 80 Hz as a stable starting example, then follow the graph readout.
-  const exampleIndex = () => hover() ?? 10;
-  const distanceFromTarget = (values: readonly number[]) => {
-    const i = exampleIndex();
-    const delta = values[i] - props.target[i];
-    return Math.abs(delta) < 0.05
-      ? "on target"
-      : Math.abs(delta).toFixed(1) + " dB " + (delta > 0 ? "above" : "below") + " target";
-  };
   const names = {
     measured: "Before",
     target: "Target",
@@ -481,22 +472,6 @@ export function Curve(props: {
         <span class="rangeHz">{hz(range().lo)}–{hz(Math.min(range().hi, 10240))} Hz ·</span>{" "}
         {diff() >= 2 ? range().high : diff() <= -2 ? range().low : range().cue}
       </p>
-      <details class="graphGuide">
-        <summary>How to read this graph</summary>
-        <div class="graphGuideBody">
-          <p>Pitch runs from low bass on the left to high treble on the right. Height shows relative level in decibels (dB). At any pitch, a line above the dashed target means that sound stands out more than intended. A dip below it means it sounds quieter.</p>
-          <dl>
-            <dt><i class="swatch measured" aria-hidden="true" /> Before</dt>
-            <dd>The response at the listening seat before correction.</dd>
-            <dt><i class="swatch target" aria-hidden="true" /> Target</dt>
-            <dd>The balance you chose. A bass-heavy target rises on the left.</dd>
-            <dt><i class={"swatch " + (props.checked ? "checked" : "prediction")} aria-hidden="true" /> {props.checked ? names.checked : names.prediction}</dt>
-            <dd>{props.checked ? "The seat check measured the response with correction on." : "Roomform’s prediction with your EQ settings applied."} A smaller gap to the target means a closer match.</dd>
-          </dl>
-          <p class="graphExample"><strong>At {Math.round(freq(exampleIndex()))} Hz</strong> · Before is {distanceFromTarget(props.levels)}. {props.checked ? "The seat check is" : "The estimate is"} {distanceFromTarget(props.checked ?? props.estimated)}.</p>
-          <p>Point at the graph, or focus it and use the left and right arrow keys to inspect a pitch. Select a line’s name to hide or show it. Numbered circles mark the filters in your EQ settings.</p>
-        </div>
-      </details>
     </figure>
   );
 }
